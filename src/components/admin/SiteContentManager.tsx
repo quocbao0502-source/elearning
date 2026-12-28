@@ -69,6 +69,13 @@ export function SiteContentManager({
       navUserLabel: form.navUserLabel.trim() || DEFAULT_SITE_CONTENT.navUserLabel,
       navAdminLabel:
         form.navAdminLabel.trim() || DEFAULT_SITE_CONTENT.navAdminLabel,
+      coverBadge: form.coverBadge.trim(),
+      coverTitle: form.coverTitle.trim() || DEFAULT_SITE_CONTENT.coverTitle,
+      coverSubtitle: form.coverSubtitle.trim(),
+      coverImageUrl:
+        form.coverImageUrl.trim() || DEFAULT_SITE_CONTENT.coverImageUrl,
+      coverLearnerDescription: form.coverLearnerDescription.trim(),
+      coverAdminDescription: form.coverAdminDescription.trim(),
       backgroundColor:
         form.backgroundColor.trim() || DEFAULT_SITE_CONTENT.backgroundColor,
       backgroundImageUrl: form.backgroundImageUrl.trim(),
@@ -130,6 +137,8 @@ export function SiteContentManager({
       adminTitle: form.adminTitle.trim() || DEFAULT_SITE_CONTENT.adminTitle,
       adminTabQuestions:
         form.adminTabQuestions.trim() || DEFAULT_SITE_CONTENT.adminTabQuestions,
+      adminTabFiles:
+        form.adminTabFiles.trim() || DEFAULT_SITE_CONTENT.adminTabFiles,
       adminTabCategories:
         form.adminTabCategories.trim() ||
         DEFAULT_SITE_CONTENT.adminTabCategories,
@@ -318,9 +327,12 @@ export function SiteContentManager({
               <div className="flex flex-wrap gap-3">
                 {(
                   [
-                    { id: 'default', label: 'Mặc định (Sáng nhẹ)' },
-                    { id: 'color', label: 'Màu nền tùy chọn' },
-                    { id: 'image', label: 'Ảnh nền / Ảnh động (GIF)' },
+                    {
+                      id: 'default',
+                      label: 'Mặc định (Bộ hình nền minh họa EVN theo từng trang)',
+                    },
+                    { id: 'color', label: 'Màu nền đơn sắc tùy chọn' },
+                    { id: 'image', label: 'Ảnh nền / Ảnh động chung (GIF)' },
                   ] as Array<{ id: BackgroundMode; label: string }>
                 ).map((mode) => (
                   <label
@@ -527,6 +539,118 @@ export function SiteContentManager({
         {/* SUB-TAB 2: HOME & CARDS */}
         {subTab === 'home' && (
           <div className="space-y-5">
+            {/* Cover Portal section */}
+            <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Trang bìa chọn vai trò (Người học / Quản trị)
+                </h3>
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={form.showCoverPage}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        showCoverPage: e.target.checked,
+                      }))
+                    }
+                    className="h-4 w-4 accent-blue-700"
+                  />
+                  <span>Hiển thị Trang bìa khi vào web</span>
+                </label>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Nhãn trên cùng trang bìa
+                  </label>
+                  <input
+                    type="text"
+                    value={form.coverBadge}
+                    onChange={(e) =>
+                      setForm((s) => ({ ...s, coverBadge: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Tiêu đề lớn trang bìa *
+                  </label>
+                  <input
+                    type="text"
+                    value={form.coverTitle}
+                    onChange={(e) =>
+                      setForm((s) => ({ ...s, coverTitle: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Mô tả phụ trang bìa
+                </label>
+                <textarea
+                  rows={2}
+                  value={form.coverSubtitle}
+                  onChange={(e) =>
+                    setForm((s) => ({ ...s, coverSubtitle: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <MediaInputField
+                label="Ảnh biểu trưng Trang bìa (mặc định là huy hiệu EVN)"
+                value={form.coverImageUrl}
+                onChange={(url) =>
+                  setForm((s) => ({ ...s, coverImageUrl: url }))
+                }
+                previewHeightClass="max-h-36"
+              />
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Mô tả thẻ Người học
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={form.coverLearnerDescription}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        coverLearnerDescription: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Mô tả thẻ Quản trị
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={form.coverAdminDescription}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        coverAdminDescription: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
             {/* Hero section */}
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1267,7 +1391,7 @@ export function SiteContentManager({
                 />
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600">
                     Tên Tab 1 *
@@ -1292,6 +1416,23 @@ export function SiteContentManager({
                   <input
                     type="text"
                     required
+                    value={form.adminTabFiles}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        adminTabFiles: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Tên Tab 3 *
+                  </label>
+                  <input
+                    type="text"
+                    required
                     value={form.adminTabCategories}
                     onChange={(e) =>
                       setForm((s) => ({
@@ -1304,7 +1445,7 @@ export function SiteContentManager({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600">
-                    Tên Tab 3 *
+                    Tên Tab 4 *
                   </label>
                   <input
                     type="text"
@@ -1318,7 +1459,7 @@ export function SiteContentManager({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600">
-                    Tên Tab 4 *
+                    Tên Tab 5 *
                   </label>
                   <input
                     type="text"

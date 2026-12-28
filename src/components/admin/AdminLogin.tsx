@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { ArrowLeft, KeyRound, Lock, ShieldCheck, User } from 'lucide-react';
 
 interface AdminLoginProps {
+  showDefaultSceneBg?: boolean;
   onLoginSuccess: () => void;
   onBackToUser: () => void;
 }
@@ -9,7 +10,11 @@ interface AdminLoginProps {
 const DEMO_USER = 'admin';
 const DEMO_PASS = 'evn@2026';
 
-export function AdminLogin({ onLoginSuccess, onBackToUser }: AdminLoginProps) {
+export function AdminLogin({
+  showDefaultSceneBg = true,
+  onLoginSuccess,
+  onBackToUser,
+}: AdminLoginProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -31,9 +36,18 @@ export function AdminLogin({ onLoginSuccess, onBackToUser }: AdminLoginProps) {
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-md flex-col justify-center px-4 py-12">
-      <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm sm:p-8">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-white">
+    <div className="relative flex flex-1 flex-col justify-center overflow-x-clip px-4 py-12 pb-24 sm:pb-28">
+      {showDefaultSceneBg && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 bg-cover bg-right-bottom bg-no-repeat"
+          style={{ backgroundImage: 'url("/images/bg-exam-safety.jpg")' }}
+        />
+      )}
+
+      <div className="relative z-10 mx-auto w-full max-w-md overflow-hidden rounded-3xl border border-white/90 bg-white/92 p-7 shadow-[0_20px_50px_-16px_rgba(15,23,42,0.18)] backdrop-blur-md sm:p-8">
+        <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-slate-800 via-blue-700 to-amber-500" />
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-900 to-blue-900 text-amber-300 shadow-md">
           <ShieldCheck className="h-7 w-7" />
         </div>
 

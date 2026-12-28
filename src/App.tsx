@@ -1,36 +1,56 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CoverPortal } from './components/CoverPortal';
 import { Navbar, type AppSection, type UserViewMode } from './components/Navbar';
 import { AdminDashboard } from './components/admin/AdminDashboard';
 import { AdminLogin } from './components/admin/AdminLogin';
 import type { CategoryDeleteMode } from './components/admin/CategoryTagManager';
+import type { FileDeleteMode } from './components/admin/UploadedFilesManager';
 import { ExamFlow } from './components/user/ExamFlow';
 import { PracticeView } from './components/user/PracticeView';
 import { UserHome } from './components/user/UserHome';
-import type { ExamConfig, Question, SiteContentConfig } from './types/quiz';
+import type {
+  ExamConfig,
+  Question,
+  SiteContentConfig,
+  UploadedFileRecord,
+} from './types/quiz';
+import { getQuestionCategories } from './utils/examGenerator';
+import { deduplicateQuestions } from './utils/dedupeQuestions';
+import { expandCategoriesAndTagsWithLevels } from './utils/levelExpander';
+import { shouldRenderScenicBackground } from './utils/backgroundScene';
 import {
   getAdminAuthenticated,
+  hasPendingIdbData,
+  hydrateAllFromIdb,
   loadCategories,
   loadExamConfigs,
   loadQuestions,
   loadSiteContent,
   loadTags,
+  loadUploadedFiles,
   resetAllToSeedData,
   saveCategories,
   saveExamConfigs,
   saveQuestions,
   saveSiteContent,
   saveTags,
+  saveUploadedFiles,
   setAdminAuthenticated,
 } from './utils/storage';
 
-function getInitialSectionFromHash(): AppSection {
-  if (
-    typeof window !== 'undefined' &&
-    window.location.hash.startsWith('#/admin')
-  ) {
-    return 'admin';
+function getInitialSectionFromHash(showCoverPage: boolean): AppSection {
+  if (typeof window !== 'undefined') {
+    if (window.location.hash.startsWith('#/admin')) {
+      return 'admin';
+    }
+    if (
+      window.location.hash.startsWith('#/hoc') ||
+      window.location.hash.startsWith('#/user')
+    ) {
+      return 'user';
+    }
   }
-  return 'user';
+  return showCoverPage ? 'cover' : 'user';
 }
 
 function dedupeStrings(items: string[]): string[] {
@@ -57,37 +77,85 @@ function moveItemInArray(
 }
 
 export function App() {
-  const [section, setSection] = useState<AppSection>(getInitialSectionFromHash);
+  const [siteContent, setSiteContent] =
+    useState<SiteContentConfig>(loadSiteContent);
+  const [section, setSection] = useState<AppSection>(() =>
+    getInitialSectionFromHash(loadSiteContent().showCoverPage)
+  );
   const [userMode, setUserMode] = useState<UserViewMode>('home');
   const [isExamRunning, setIsExamRunning] = useState<boolean>(false);
   const [isAdminAuth, setIsAdminAuth] = useState<boolean>(getAdminAuthenticated);
 
-  const [questions, setQuestions] = useState<Question[]>(loadQuestions);
+  const [questions, setQuestions] = useState<Question[]>(() => {
+    const loaded = loadQuestions();
+    const { uniqueQuestions, removedCount } = deduplicateQuestions(loaded);
+    if (removedCount > 0) {
+      saveQuestions(uniqueQuestions);
+    }
+    return uniqueQuestions;
+  });
   const [examConfigs, setExamConfigs] = useState<ExamConfig[]>(loadExamConfigs);
   const [categories, setCategories] = useState<string[]>(() =>
     loadCategories(loadQuestions())
   );
   const [tags, setTags] = useState<string[]>(() => loadTags(loadQuestions()));
-  const [siteContent, setSiteContent] =
-    useState<SiteContentConfig>(loadSiteContent);
+  const [uploadedFiles, setUploadedFiles] =
+    useState<UploadedFileRecord[]>(loadUploadedFiles);
+  const [isHydratingIdb, setIsHydratingIdb] = useState<boolean>(hasPendingIdbData);
 
-  // Keep hash URL synced with section for direct #/admin access
+  // Hydrate oversized datasets (e.g. 5,000-10,000+ questions) from IndexedDB
+  useEffect(() => {
+    let active = true;
+    hydrateAllFromIdb()
+      .then((data) => {
+        if (!active) return;
+        if (data.questions) {
+          const { uniqueQuestions, removedCount } = deduplicateQuestions(
+            data.questions
+          );
+          if (removedCount > 0) {
+            saveQuestions(uniqueQuestions);
+          }
+          setQuestions(uniqueQuestions);
+        }
+        if (data.configs) setExamConfigs(data.configs);
+        if (data.categories) setCategories(data.categories);
+        if (data.tags) setTags(data.tags);
+        if (data.siteContent) setSiteContent(data.siteContent);
+        if (data.uploadedFiles) setUploadedFiles(data.uploadedFiles);
+      })
+      .finally(() => {
+        if (active) setIsHydratingIdb(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Keep hash URL synced with section for direct #/admin & #/hoc access
   useEffect(() => {
     const onHashChange = () => {
       if (isExamRunning) return;
-      setSection(getInitialSectionFromHash());
+      setSection(getInitialSectionFromHash(siteContent.showCoverPage));
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
+  }, [isExamRunning, siteContent.showCoverPage]);
+
+  const navigateToCover = useCallback(() => {
+    if (isExamRunning) return;
+    setSection('cover');
+    if (window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, [isExamRunning]);
 
   const navigateToUserHome = useCallback(() => {
     if (isExamRunning) return;
     setSection('user');
     setUserMode('home');
-    if (window.location.hash) {
-      window.history.replaceState(null, '', window.location.pathname);
-    }
+    window.location.hash = '/hoc';
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [isExamRunning]);
 
@@ -102,7 +170,7 @@ export function App() {
   const syncCategoriesAndTagsFromQuestions = useCallback(
     (incoming: Question[]) => {
       const incomingCats = incoming
-        .map((q) => q.category.trim())
+        .flatMap((q) => getQuestionCategories(q))
         .filter((c) => c && c !== 'Chưa phân loại');
       if (incomingCats.length > 0) {
         setCategories((prev) => {
@@ -136,16 +204,123 @@ export function App() {
       saveQuestions(next);
       return next;
     });
+    if (updated.sourceFileId) {
+      const now = new Date().toISOString();
+      setUploadedFiles((prev) => {
+        const next = prev.map((f) =>
+          f.id === updated.sourceFileId ? { ...f, updatedAt: now } : f
+        );
+        saveUploadedFiles(next);
+        return next;
+      });
+    }
     syncCategoriesAndTagsFromQuestions([updated]);
   };
 
-  const handleBulkAddQuestions = (newQuestions: Question[]) => {
+  const handleImportFile = (
+    fileRecord: UploadedFileRecord,
+    newQuestions: Question[]
+  ) => {
+    setUploadedFiles((prev) => {
+      const next = [fileRecord, ...prev];
+      saveUploadedFiles(next);
+      return next;
+    });
     setQuestions((prev) => {
       const next = [...newQuestions, ...prev];
       saveQuestions(next);
       return next;
     });
     syncCategoriesAndTagsFromQuestions(newQuestions);
+  };
+
+  const handleRenameFile = (fileId: string, newName: string) => {
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    const now = new Date().toISOString();
+
+    setUploadedFiles((prev) => {
+      const next = prev.map((f) =>
+        f.id === fileId ? { ...f, fileName: trimmed, updatedAt: now } : f
+      );
+      saveUploadedFiles(next);
+      return next;
+    });
+
+    setQuestions((prev) => {
+      const next = prev.map((q) =>
+        q.sourceFileId === fileId
+          ? { ...q, sourceFileName: trimmed, updatedAt: now }
+          : q
+      );
+      saveQuestions(next);
+      return next;
+    });
+  };
+
+  const handleSaveFileQuestions = (
+    fileId: string,
+    updatedFileQuestions: Question[],
+    deletedQuestionIds: string[]
+  ) => {
+    const now = new Date().toISOString();
+    const updatedMap = new Map(updatedFileQuestions.map((q) => [q.id, q]));
+    const deletedSet = new Set(deletedQuestionIds);
+
+    setQuestions((prev) => {
+      const existingIds = new Set(prev.map((q) => q.id));
+      const newAdditions = updatedFileQuestions.filter(
+        (q) => !existingIds.has(q.id)
+      );
+      const updatedExisting = prev
+        .filter((q) => !deletedSet.has(q.id))
+        .map((q) => updatedMap.get(q.id) ?? q);
+      const next = [...newAdditions, ...updatedExisting];
+      saveQuestions(next);
+      return next;
+    });
+
+    setUploadedFiles((prev) => {
+      const next = prev.map((f) =>
+        f.id === fileId
+          ? {
+              ...f,
+              updatedAt: now,
+              importedCount: updatedFileQuestions.length,
+            }
+          : f
+      );
+      saveUploadedFiles(next);
+      return next;
+    });
+
+    syncCategoriesAndTagsFromQuestions(updatedFileQuestions);
+  };
+
+  const handleDeleteFile = (fileId: string, mode: FileDeleteMode) => {
+    setUploadedFiles((prev) => {
+      const next = prev.filter((f) => f.id !== fileId);
+      saveUploadedFiles(next);
+      return next;
+    });
+
+    if (mode === 'delete_questions') {
+      setQuestions((prev) => {
+        const next = prev.filter((q) => q.sourceFileId !== fileId);
+        saveQuestions(next);
+        return next;
+      });
+    } else {
+      setQuestions((prev) => {
+        const next = prev.map((q) =>
+          q.sourceFileId === fileId
+            ? { ...q, sourceFileId: undefined, sourceFileName: undefined }
+            : q
+        );
+        saveQuestions(next);
+        return next;
+      });
+    }
   };
 
   const handleDeleteQuestion = (id: string) => {
@@ -165,21 +340,77 @@ export function App() {
     });
   };
 
-  const handleBulkChangeCategory = (ids: string[], newCategory: string) => {
-    const trimmed = newCategory.trim() || 'Chưa phân loại';
+  const handleBulkChangeCategories = (
+    ids: string[],
+    targetCategories: string[],
+    mode: 'replace' | 'append'
+  ) => {
+    const cleaned = dedupeStrings(targetCategories);
+    if (cleaned.length === 0) return;
     const idSet = new Set(ids);
     const now = new Date().toISOString();
+
     setQuestions((prev) => {
-      const next = prev.map((q) =>
-        idSet.has(q.id) ? { ...q, category: trimmed, updatedAt: now } : q
-      );
+      const next = prev.map((q) => {
+        if (!idSet.has(q.id)) return q;
+        const nextCats =
+          mode === 'append'
+            ? dedupeStrings([...getQuestionCategories(q), ...cleaned]).filter(
+                (c) => c !== 'Chưa phân loại'
+              )
+            : cleaned;
+        const finalCats = nextCats.length > 0 ? nextCats : ['Chưa phân loại'];
+        return {
+          ...q,
+          category: finalCats[0],
+          categories: finalCats,
+          updatedAt: now,
+        };
+      });
       saveQuestions(next);
       return next;
     });
-    if (trimmed !== 'Chưa phân loại') {
+
+    const nonDefaultCats = cleaned.filter((c) => c !== 'Chưa phân loại');
+    if (nonDefaultCats.length > 0) {
       setCategories((prev) => {
-        const next = dedupeStrings([...prev, trimmed]);
+        const next = dedupeStrings([...prev, ...nonDefaultCats]);
         saveCategories(next);
+        return next;
+      });
+    }
+  };
+
+  const handleBulkChangeTags = (
+    ids: string[],
+    targetTags: string[],
+    mode: 'replace' | 'append'
+  ) => {
+    const cleaned = dedupeStrings(targetTags);
+    const idSet = new Set(ids);
+    const now = new Date().toISOString();
+
+    setQuestions((prev) => {
+      const next = prev.map((q) => {
+        if (!idSet.has(q.id)) return q;
+        const nextTags =
+          mode === 'append'
+            ? dedupeStrings([...q.tags, ...cleaned])
+            : cleaned;
+        return {
+          ...q,
+          tags: nextTags,
+          updatedAt: now,
+        };
+      });
+      saveQuestions(next);
+      return next;
+    });
+
+    if (cleaned.length > 0) {
+      setTags((prev) => {
+        const next = dedupeStrings([...prev, ...cleaned]);
+        saveTags(next);
         return next;
       });
     }
@@ -188,6 +419,72 @@ export function App() {
   const handleDeleteAllQuestions = () => {
     setQuestions([]);
     saveQuestions([]);
+  };
+
+  const handleDeduplicateQuestions = () => {
+    const { uniqueQuestions, removedCount } = deduplicateQuestions(questions);
+    if (removedCount === 0) return;
+    setQuestions(uniqueQuestions);
+    saveQuestions(uniqueQuestions);
+    syncCategoriesAndTagsFromQuestions(uniqueQuestions);
+  };
+
+  const handleNormalizeAllLevels = () => {
+    const now = new Date().toISOString();
+    const collectedCats = new Set<string>();
+    const collectedTags = new Set<string>();
+
+    const nextQuestions = questions.map((q) => {
+      const rawCats = getQuestionCategories(q)
+        .filter((c) => c.trim().toLowerCase() !== 'bậc')
+        .join(', ');
+      const rawTags = q.tags.join(', ');
+      const expanded = expandCategoriesAndTagsWithLevels(rawCats, rawTags, {
+        existingCategories: categories,
+        existingTags: tags,
+        cumulative: false,
+      });
+
+      const finalCats =
+        expanded.categories.length > 0
+          ? expanded.categories
+          : ['Chưa phân loại'];
+      for (const c of finalCats) {
+        if (c !== 'Chưa phân loại') collectedCats.add(c);
+      }
+      for (const t of expanded.tags) {
+        collectedTags.add(t);
+      }
+
+      return {
+        ...q,
+        category: finalCats[0],
+        categories: finalCats,
+        tags: expanded.tags,
+        updatedAt: now,
+      };
+    });
+
+    setQuestions(nextQuestions);
+    saveQuestions(nextQuestions);
+
+    const strayBareLevelRe = /^bậc(\s*[1-7])?$/i;
+    const preservedCategories = categories.filter(
+      (c) => !strayBareLevelRe.test(c.trim()) || collectedCats.has(c)
+    );
+    const nextCategories = dedupeStrings([
+      ...preservedCategories,
+      ...Array.from(collectedCats),
+    ]);
+    setCategories(nextCategories);
+    saveCategories(nextCategories);
+
+    const nextTags = dedupeStrings([
+      ...tags,
+      ...Array.from(collectedTags),
+    ]);
+    setTags(nextTags);
+    saveTags(nextTags);
   };
 
   // Category CRUD
@@ -213,9 +510,19 @@ export function App() {
     });
 
     setQuestions((prev) => {
-      const next = prev.map((q) =>
-        q.category === oldName ? { ...q, category: trimmed, updatedAt: now } : q
-      );
+      const next = prev.map((q) => {
+        const qCats = getQuestionCategories(q);
+        if (!qCats.includes(oldName)) return q;
+        const nextCats = dedupeStrings(
+          qCats.map((c) => (c === oldName ? trimmed : c))
+        );
+        return {
+          ...q,
+          category: nextCats[0] || 'Chưa phân loại',
+          categories: nextCats,
+          updatedAt: now,
+        };
+      });
       saveQuestions(next);
       return next;
     });
@@ -261,16 +568,28 @@ export function App() {
 
     if (mode === 'delete_questions') {
       setQuestions((prev) => {
-        const next = prev.filter((q) => q.category !== name);
+        const next = prev.filter(
+          (q) => !getQuestionCategories(q).includes(name)
+        );
         saveQuestions(next);
         return next;
       });
     } else {
       const target = targetCategory?.trim() || 'Chưa phân loại';
       setQuestions((prev) => {
-        const next = prev.map((q) =>
-          q.category === name ? { ...q, category: target, updatedAt: now } : q
-        );
+        const next = prev.map((q) => {
+          const qCats = getQuestionCategories(q);
+          if (!qCats.includes(name)) return q;
+          const nextCats = dedupeStrings(
+            qCats.map((c) => (c === name ? target : c))
+          );
+          return {
+            ...q,
+            category: nextCats[0] || 'Chưa phân loại',
+            categories: nextCats,
+            updatedAt: now,
+          };
+        });
         saveQuestions(next);
         return next;
       });
@@ -303,6 +622,7 @@ export function App() {
         const next = prev.map((q) => ({
           ...q,
           category: 'Chưa phân loại',
+          categories: ['Chưa phân loại'],
           updatedAt: now,
         }));
         saveQuestions(next);
@@ -483,6 +803,7 @@ export function App() {
     setCategories(reset.categories);
     setTags(reset.tags);
     setSiteContent(reset.siteContent);
+    setUploadedFiles(reset.uploadedFiles);
   };
 
   const handleAdminLoginSuccess = () => {
@@ -530,11 +851,27 @@ export function App() {
     siteContent.backgroundSize,
   ]);
 
+  if (!isHydratingIdb && section === 'cover' && siteContent.showCoverPage) {
+    return (
+      <CoverPortal
+        totalQuestions={questions.length}
+        activeExamCount={activeExamCount}
+        categoryCount={categories.length}
+        isAdminAuthenticated={isAdminAuth}
+        siteContent={siteContent}
+        onEnterLearner={navigateToUserHome}
+        onEnterAdmin={navigateToAdmin}
+      />
+    );
+  }
+
+  const showDefaultBackdrop = shouldRenderScenicBackground(siteContent);
+
   return (
     <div
       style={rootStyle}
       className={`relative flex min-h-screen flex-col text-slate-900 ${
-        siteContent.backgroundMode === 'default' ? 'bg-slate-50' : ''
+        showDefaultBackdrop ? 'evn-default-backdrop' : ''
       }`}
     >
       {isImageBg && (
@@ -556,25 +893,37 @@ export function App() {
           isExamRunning={isExamRunning}
           isAdminAuthenticated={isAdminAuth}
           siteContent={siteContent}
+          onNavigateCover={navigateToCover}
           onNavigateUserHome={navigateToUserHome}
           onNavigateAdmin={navigateToAdmin}
         />
 
-        <main className="flex-1">
-          {section === 'admin' ? (
+        <main className="flex flex-1 flex-col">
+          {isHydratingIdb ? (
+            <div className="mx-auto max-w-4xl px-4 py-16 text-center text-sm font-medium text-slate-600">
+              Đang tải dữ liệu ngân hàng câu hỏi...
+            </div>
+          ) : section === 'admin' ? (
             isAdminAuth ? (
               <AdminDashboard
                 questions={questions}
                 examConfigs={examConfigs}
                 categories={categories}
                 tags={tags}
+                uploadedFiles={uploadedFiles}
                 siteContent={siteContent}
                 onSaveQuestion={handleSaveQuestion}
-                onBulkAddQuestions={handleBulkAddQuestions}
+                onImportFile={handleImportFile}
+                onRenameFile={handleRenameFile}
+                onSaveFileQuestions={handleSaveFileQuestions}
+                onDeleteFile={handleDeleteFile}
                 onDeleteQuestion={handleDeleteQuestion}
                 onBulkDeleteQuestions={handleBulkDeleteQuestions}
-                onBulkChangeCategory={handleBulkChangeCategory}
+                onBulkChangeCategories={handleBulkChangeCategories}
+                onBulkChangeTags={handleBulkChangeTags}
                 onDeleteAllQuestions={handleDeleteAllQuestions}
+                onDeduplicateQuestions={handleDeduplicateQuestions}
+                onNormalizeAllLevels={handleNormalizeAllLevels}
                 onAddCategory={handleAddCategory}
                 onRenameCategory={handleRenameCategory}
                 onMoveCategory={handleMoveCategory}
@@ -594,6 +943,7 @@ export function App() {
               />
             ) : (
               <AdminLogin
+                showDefaultSceneBg={showDefaultBackdrop}
                 onLoginSuccess={handleAdminLoginSuccess}
                 onBackToUser={navigateToUserHome}
               />
@@ -627,7 +977,7 @@ export function App() {
         </main>
 
         {siteContent.footerText && (
-          <footer className="border-t border-slate-200 bg-white/95 py-4 text-center text-xs text-slate-500 backdrop-blur-xs">
+          <footer className="relative z-10 border-t border-slate-200/80 bg-white/80 py-4 text-center text-xs font-medium text-slate-500 backdrop-blur-md">
             {siteContent.footerText}
           </footer>
         )}

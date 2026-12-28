@@ -11,7 +11,13 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import {
+  isAggregateRankCategory,
+  matchesSelectedCategoriesCumulative,
+  matchesSelectedTagsCumulative,
+} from '../../utils/levelExpander';
 import type { ExamConfig, Question, SiteContentConfig } from '../../types/quiz';
+import { getQuestionCategories } from '../../utils/examGenerator';
 
 export type CategoryDeleteMode = 'delete_questions' | 'reassign';
 
@@ -98,7 +104,9 @@ export function CategoryTagManager({
   const categoryCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const q of questions) {
-      map.set(q.category, (map.get(q.category) ?? 0) + 1);
+      for (const cat of getQuestionCategories(q)) {
+        map.set(cat, (map.get(cat) ?? 0) + 1);
+      }
     }
     return map;
   }, [questions]);
@@ -112,6 +120,40 @@ export function CategoryTagManager({
     }
     return map;
   }, [questions]);
+
+  const cumulativeCategoryCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const cat of categories) {
+      let total = 0;
+      for (const q of questions) {
+        if (
+          matchesSelectedCategoriesCumulative(
+            getQuestionCategories(q),
+            [cat],
+            'any'
+          )
+        ) {
+          total += 1;
+        }
+      }
+      map.set(cat, total);
+    }
+    return map;
+  }, [categories, questions]);
+
+  const cumulativeTagCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const tag of tags) {
+      let total = 0;
+      for (const q of questions) {
+        if (matchesSelectedTagsCumulative(q, [tag], 'any')) {
+          total += 1;
+        }
+      }
+      map.set(tag, total);
+    }
+    return map;
+  }, [tags, questions]);
 
   const openEditSectionHeader = () => {
     setSectionTitleDraft(siteContent.taxonomySectionTitle);
@@ -468,6 +510,9 @@ export function CategoryTagManager({
             ) : (
               categories.map((cat, idx) => {
                 const count = categoryCounts.get(cat) ?? 0;
+                const cumulativeCount =
+                  cumulativeCategoryCounts.get(cat) ?? count;
+                const lowerCount = Math.max(0, cumulativeCount - count);
                 const usedInConfigs = examConfigs.filter((cfg) =>
                   cfg.sourceCategories.includes(cat)
                 ).length;
@@ -521,7 +566,13 @@ export function CategoryTagManager({
                             {cat}
                           </div>
                           <div className="mt-0.5 text-xs text-slate-500">
-                            {count} câu hỏi
+                            {cumulativeCount} câu hỏi
+                            {lowerCount > 0 &&
+                              (isAggregateRankCategory(cat)
+                                ? count > 0
+                                  ? ` (${count} trực tiếp + ${lowerCount} từ các bậc)`
+                                  : ' (tổng hợp từ các bậc)'
+                                : ` (${count} riêng + ${lowerCount} bậc dưới)`)}
                             {usedInConfigs > 0 &&
                               ` • Dùng trong ${usedInConfigs} đề thi`}
                           </div>
@@ -712,6 +763,8 @@ export function CategoryTagManager({
             ) : (
               tags.map((tag, idx) => {
                 const count = tagCounts.get(tag) ?? 0;
+                const cumulativeCount = cumulativeTagCounts.get(tag) ?? count;
+                const lowerCount = Math.max(0, cumulativeCount - count);
                 const usedInConfigs = examConfigs.filter((cfg) =>
                   cfg.sourceTags.includes(tag)
                 ).length;
@@ -763,7 +816,9 @@ export function CategoryTagManager({
                             {tag}
                           </div>
                           <div className="mt-0.5 text-xs text-slate-500">
-                            {count} câu hỏi
+                            {cumulativeCount} câu hỏi
+                            {lowerCount > 0 &&
+                              ` (${count} riêng + ${lowerCount} bậc dưới)`}
                             {usedInConfigs > 0 &&
                               ` • Dùng trong ${usedInConfigs} đề thi`}
                           </div>

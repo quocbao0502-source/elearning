@@ -5,25 +5,108 @@ import {
   SEED_EXAM_CONFIGS,
   SEED_QUESTIONS,
 } from '../data/seedData';
-import type { ExamConfig, Question, SiteContentConfig } from '../types/quiz';
+import type {
+  ExamConfig,
+  Question,
+  SiteContentConfig,
+  UploadedFileRecord,
+} from '../types/quiz';
+import { getQuestionCategories } from './examGenerator';
 
 const QUESTIONS_KEY = 'evn_elearning_questions_v1';
 const EXAM_CONFIGS_KEY = 'evn_elearning_exam_configs_v1';
 const CATEGORIES_KEY = 'evn_elearning_categories_v1';
 const TAGS_KEY = 'evn_elearning_tags_v1';
 const SITE_CONTENT_KEY = 'evn_elearning_site_content_v1';
+const UPLOADED_FILES_KEY = 'evn_elearning_uploaded_files_v1';
 const ADMIN_AUTH_KEY = 'evn_elearning_admin_session_v1';
+
+const IDB_NAME = 'evn_elearning_idb_v1';
+const IDB_STORE = 'kv';
+const IDB_MARKER = '__IDB__';
+
+function openIdb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbGet<T>(key: string): Promise<T | undefined> {
+  const db = await openIdb();
+  if (!db) return undefined;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const store = tx.objectStore(IDB_STORE);
+      const req = store.get(key);
+      req.onsuccess = () => resolve(req.result as T | undefined);
+      req.onerror = () => resolve(undefined);
+    } catch {
+      resolve(undefined);
+    }
+  });
+}
+
+async function idbSet(key: string, value: unknown): Promise<boolean> {
+  const db = await openIdb();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const store = tx.objectStore(IDB_STORE);
+      store.put(value, key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+function persistKey(key: string, value: unknown): boolean {
+  void idbSet(key, value);
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    // Exceeded localStorage ~5MB quota (e.g. 5,000-10,000+ questions or large media):
+    // store marker so sync loaders know authoritative copy lives in IndexedDB.
+    try {
+      localStorage.removeItem(key);
+      localStorage.setItem(key, IDB_MARKER);
+      return true;
+    } catch {
+      return typeof indexedDB !== 'undefined';
+    }
+  }
+}
 
 export function loadQuestions(): Question[] {
   try {
     const raw = localStorage.getItem(QUESTIONS_KEY);
+    if (raw === IDB_MARKER) {
+      return [];
+    }
     if (!raw) {
-      localStorage.setItem(QUESTIONS_KEY, JSON.stringify(SEED_QUESTIONS));
+      persistKey(QUESTIONS_KEY, SEED_QUESTIONS);
       return SEED_QUESTIONS;
     }
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) {
-      localStorage.setItem(QUESTIONS_KEY, JSON.stringify(SEED_QUESTIONS));
+      persistKey(QUESTIONS_KEY, SEED_QUESTIONS);
       return SEED_QUESTIONS;
     }
     return parsed;
@@ -32,29 +115,21 @@ export function loadQuestions(): Question[] {
   }
 }
 
-function safeSetItem(key: string, value: string): boolean {
-  try {
-    localStorage.setItem(key, value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function saveQuestions(questions: Question[]): void {
-  safeSetItem(QUESTIONS_KEY, JSON.stringify(questions));
+  persistKey(QUESTIONS_KEY, questions);
 }
 
 export function loadExamConfigs(): ExamConfig[] {
   try {
     const raw = localStorage.getItem(EXAM_CONFIGS_KEY);
+    if (raw === IDB_MARKER) return [];
     if (!raw) {
-      localStorage.setItem(EXAM_CONFIGS_KEY, JSON.stringify(SEED_EXAM_CONFIGS));
+      persistKey(EXAM_CONFIGS_KEY, SEED_EXAM_CONFIGS);
       return SEED_EXAM_CONFIGS;
     }
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) {
-      localStorage.setItem(EXAM_CONFIGS_KEY, JSON.stringify(SEED_EXAM_CONFIGS));
+      persistKey(EXAM_CONFIGS_KEY, SEED_EXAM_CONFIGS);
       return SEED_EXAM_CONFIGS;
     }
     return parsed;
@@ -64,13 +139,11 @@ export function loadExamConfigs(): ExamConfig[] {
 }
 
 export function saveExamConfigs(configs: ExamConfig[]): void {
-  safeSetItem(EXAM_CONFIGS_KEY, JSON.stringify(configs));
+  persistKey(EXAM_CONFIGS_KEY, configs);
 }
 
 function buildInitialCategories(questions: Question[]): string[] {
-  const fromQuestions = questions
-    .map((q) => q.category.trim())
-    .filter(Boolean);
+  const fromQuestions = questions.flatMap((q) => getQuestionCategories(q));
   return Array.from(new Set([...DEFAULT_CATEGORIES, ...fromQuestions])).sort(
     (a, b) => a.localeCompare(b, 'vi')
   );
@@ -88,11 +161,12 @@ function buildInitialTags(questions: Question[]): string[] {
 export function loadCategories(fallbackQuestions?: Question[]): string[] {
   try {
     const raw = localStorage.getItem(CATEGORIES_KEY);
+    if (raw === IDB_MARKER) return [];
     if (raw === null) {
       const initial = buildInitialCategories(
         fallbackQuestions ?? loadQuestions()
       );
-      localStorage.setItem(CATEGORIES_KEY, JSON.stringify(initial));
+      persistKey(CATEGORIES_KEY, initial);
       return initial;
     }
     const parsed = JSON.parse(raw);
@@ -100,7 +174,7 @@ export function loadCategories(fallbackQuestions?: Question[]): string[] {
       const initial = buildInitialCategories(
         fallbackQuestions ?? loadQuestions()
       );
-      localStorage.setItem(CATEGORIES_KEY, JSON.stringify(initial));
+      persistKey(CATEGORIES_KEY, initial);
       return initial;
     }
     return parsed.filter((item): item is string => typeof item === 'string');
@@ -110,21 +184,22 @@ export function loadCategories(fallbackQuestions?: Question[]): string[] {
 }
 
 export function saveCategories(categories: string[]): void {
-  safeSetItem(CATEGORIES_KEY, JSON.stringify(categories));
+  persistKey(CATEGORIES_KEY, categories);
 }
 
 export function loadTags(fallbackQuestions?: Question[]): string[] {
   try {
     const raw = localStorage.getItem(TAGS_KEY);
+    if (raw === IDB_MARKER) return [];
     if (raw === null) {
       const initial = buildInitialTags(fallbackQuestions ?? loadQuestions());
-      localStorage.setItem(TAGS_KEY, JSON.stringify(initial));
+      persistKey(TAGS_KEY, initial);
       return initial;
     }
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) {
       const initial = buildInitialTags(fallbackQuestions ?? loadQuestions());
-      localStorage.setItem(TAGS_KEY, JSON.stringify(initial));
+      persistKey(TAGS_KEY, initial);
       return initial;
     }
     return parsed.filter((item): item is string => typeof item === 'string');
@@ -134,41 +209,136 @@ export function loadTags(fallbackQuestions?: Question[]): string[] {
 }
 
 export function saveTags(tags: string[]): void {
-  safeSetItem(TAGS_KEY, JSON.stringify(tags));
+  persistKey(TAGS_KEY, tags);
+}
+
+const LEGACY_DEFAULT_FOOTER_TEXT =
+  'EVN E-Learning MVP • Ứng dụng ôn tập & thi thử trắc nghiệm nội bộ';
+
+function mergeSiteContent(partial: Partial<SiteContentConfig>): SiteContentConfig {
+  const mergedFooter =
+    partial.footerText === LEGACY_DEFAULT_FOOTER_TEXT
+      ? DEFAULT_SITE_CONTENT.footerText
+      : partial.footerText;
+
+  const hasCustomImage = Boolean(partial.backgroundImageUrl?.trim());
+  const normalizedBackgroundMode =
+    partial.backgroundMode === 'image' && !hasCustomImage
+      ? 'default'
+      : partial.backgroundMode === 'color' &&
+          (!partial.backgroundColor ||
+            partial.backgroundColor.trim().toLowerCase() === '#f8fafc')
+        ? 'default'
+        : (partial.backgroundMode ?? DEFAULT_SITE_CONTENT.backgroundMode);
+
+  return {
+    ...DEFAULT_SITE_CONTENT,
+    ...partial,
+    backgroundMode: normalizedBackgroundMode,
+    footerText: mergedFooter ?? DEFAULT_SITE_CONTENT.footerText,
+    practiceBullets: Array.isArray(partial.practiceBullets)
+      ? partial.practiceBullets
+      : DEFAULT_SITE_CONTENT.practiceBullets,
+    examBullets: Array.isArray(partial.examBullets)
+      ? partial.examBullets
+      : DEFAULT_SITE_CONTENT.examBullets,
+    customBlocks: Array.isArray(partial.customBlocks)
+      ? partial.customBlocks
+      : DEFAULT_SITE_CONTENT.customBlocks,
+  };
 }
 
 export function loadSiteContent(): SiteContentConfig {
   try {
     const raw = localStorage.getItem(SITE_CONTENT_KEY);
-    if (!raw) {
-      safeSetItem(SITE_CONTENT_KEY, JSON.stringify(DEFAULT_SITE_CONTENT));
+    if (!raw || raw === IDB_MARKER) {
+      if (!raw) {
+        persistKey(SITE_CONTENT_KEY, DEFAULT_SITE_CONTENT);
+      }
       return DEFAULT_SITE_CONTENT;
     }
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') {
       return DEFAULT_SITE_CONTENT;
     }
-    const partial = parsed as Partial<SiteContentConfig>;
-    return {
-      ...DEFAULT_SITE_CONTENT,
-      ...partial,
-      practiceBullets: Array.isArray(partial.practiceBullets)
-        ? partial.practiceBullets
-        : DEFAULT_SITE_CONTENT.practiceBullets,
-      examBullets: Array.isArray(partial.examBullets)
-        ? partial.examBullets
-        : DEFAULT_SITE_CONTENT.examBullets,
-      customBlocks: Array.isArray(partial.customBlocks)
-        ? partial.customBlocks
-        : DEFAULT_SITE_CONTENT.customBlocks,
-    };
+    return mergeSiteContent(parsed as Partial<SiteContentConfig>);
   } catch {
     return DEFAULT_SITE_CONTENT;
   }
 }
 
 export function saveSiteContent(content: SiteContentConfig): boolean {
-  return safeSetItem(SITE_CONTENT_KEY, JSON.stringify(content));
+  return persistKey(SITE_CONTENT_KEY, content);
+}
+
+export function loadUploadedFiles(): UploadedFileRecord[] {
+  try {
+    const raw = localStorage.getItem(UPLOADED_FILES_KEY);
+    if (!raw || raw === IDB_MARKER) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed;
+  } catch {
+    return [];
+  }
+}
+
+export function saveUploadedFiles(files: UploadedFileRecord[]): void {
+  persistKey(UPLOADED_FILES_KEY, files);
+}
+
+export function hasPendingIdbData(): boolean {
+  try {
+    return (
+      localStorage.getItem(QUESTIONS_KEY) === IDB_MARKER ||
+      localStorage.getItem(EXAM_CONFIGS_KEY) === IDB_MARKER ||
+      localStorage.getItem(CATEGORIES_KEY) === IDB_MARKER ||
+      localStorage.getItem(TAGS_KEY) === IDB_MARKER ||
+      localStorage.getItem(SITE_CONTENT_KEY) === IDB_MARKER ||
+      localStorage.getItem(UPLOADED_FILES_KEY) === IDB_MARKER
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function hydrateAllFromIdb(): Promise<{
+  questions?: Question[];
+  configs?: ExamConfig[];
+  categories?: string[];
+  tags?: string[];
+  siteContent?: SiteContentConfig;
+  uploadedFiles?: UploadedFileRecord[];
+}> {
+  const [
+    idbQuestions,
+    idbConfigs,
+    idbCategories,
+    idbTags,
+    idbSiteContent,
+    idbUploadedFiles,
+  ] = await Promise.all([
+    idbGet<Question[]>(QUESTIONS_KEY),
+    idbGet<ExamConfig[]>(EXAM_CONFIGS_KEY),
+    idbGet<string[]>(CATEGORIES_KEY),
+    idbGet<string[]>(TAGS_KEY),
+    idbGet<Partial<SiteContentConfig>>(SITE_CONTENT_KEY),
+    idbGet<UploadedFileRecord[]>(UPLOADED_FILES_KEY),
+  ]);
+
+  return {
+    questions: Array.isArray(idbQuestions) ? idbQuestions : undefined,
+    configs: Array.isArray(idbConfigs) ? idbConfigs : undefined,
+    categories: Array.isArray(idbCategories) ? idbCategories : undefined,
+    tags: Array.isArray(idbTags) ? idbTags : undefined,
+    siteContent:
+      idbSiteContent && typeof idbSiteContent === 'object'
+        ? mergeSiteContent(idbSiteContent)
+        : undefined,
+    uploadedFiles: Array.isArray(idbUploadedFiles)
+      ? idbUploadedFiles
+      : undefined,
+  };
 }
 
 export function resetAllToSeedData(): {
@@ -177,6 +347,7 @@ export function resetAllToSeedData(): {
   categories: string[];
   tags: string[];
   siteContent: SiteContentConfig;
+  uploadedFiles: UploadedFileRecord[];
 } {
   const sortedDefaultCategories = [...DEFAULT_CATEGORIES].sort((a, b) =>
     a.localeCompare(b, 'vi')
@@ -190,6 +361,7 @@ export function resetAllToSeedData(): {
   saveCategories(sortedDefaultCategories);
   saveTags(sortedDefaultTags);
   saveSiteContent(DEFAULT_SITE_CONTENT);
+  saveUploadedFiles([]);
 
   return {
     questions: SEED_QUESTIONS,
@@ -197,6 +369,7 @@ export function resetAllToSeedData(): {
     categories: sortedDefaultCategories,
     tags: sortedDefaultTags,
     siteContent: DEFAULT_SITE_CONTENT,
+    uploadedFiles: [],
   };
 }
 

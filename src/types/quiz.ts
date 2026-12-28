@@ -14,10 +14,23 @@ export interface Question {
   options: QuestionOptions;
   correctAnswer: OptionKey;
   explanation?: string;
-  category: string; // Nhóm kiến thức (VD: An toàn điện, Vận hành lưới điện...)
+  category: string; // Nhóm kiến thức chính (giữ tương thích ngược)
+  categories?: string[]; // Danh sách nhiều nhóm kiến thức (nếu chọn nhiều)
   tags: string[];   // Thẻ loại thi / bậc (VD: Giữ bậc, Nâng bậc, Bậc 4->5...)
+  sourceFileId?: string;
+  sourceFileName?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface UploadedFileRecord {
+  id: string;
+  fileName: string;
+  fileType: 'xlsx' | 'xls' | 'csv';
+  uploadedAt: string;
+  updatedAt: string;
+  totalRows: number;
+  importedCount: number;
 }
 
 export type ExamSourceType = 'all' | 'filtered';
@@ -90,6 +103,13 @@ export interface SiteContentConfig {
   brandLogoUrl: string;
   navUserLabel: string;
   navAdminLabel: string;
+  showCoverPage: boolean;
+  coverBadge: string;
+  coverTitle: string;
+  coverSubtitle: string;
+  coverImageUrl: string;
+  coverLearnerDescription: string;
+  coverAdminDescription: string;
   backgroundMode: BackgroundMode;
   backgroundColor: string;
   backgroundImageUrl: string;
@@ -128,6 +148,7 @@ export interface SiteContentConfig {
   taxonomySectionDescription: string;
   adminTitle: string;
   adminTabQuestions: string;
+  adminTabFiles: string;
   adminTabCategories: string;
   adminTabExams: string;
   adminTabContent: string;

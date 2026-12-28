@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Database,
+  FileSpreadsheet,
   FolderKanban,
   LayoutTemplate,
   LogOut,
@@ -8,7 +9,13 @@ import {
   Settings2,
   ShieldCheck,
 } from 'lucide-react';
-import type { ExamConfig, Question, SiteContentConfig } from '../../types/quiz';
+import type {
+  ExamConfig,
+  Question,
+  SiteContentConfig,
+  UploadedFileRecord,
+} from '../../types/quiz';
+import { shouldRenderScenicBackground } from '../../utils/backgroundScene';
 import {
   CategoryTagManager,
   type CategoryDeleteMode,
@@ -16,19 +23,45 @@ import {
 import { ExamConfigManager } from './ExamConfigManager';
 import { QuestionManager } from './QuestionManager';
 import { SiteContentManager } from './SiteContentManager';
+import {
+  UploadedFilesManager,
+  type FileDeleteMode,
+} from './UploadedFilesManager';
 
 interface AdminDashboardProps {
   questions: Question[];
   examConfigs: ExamConfig[];
   categories: string[];
   tags: string[];
+  uploadedFiles: UploadedFileRecord[];
   siteContent: SiteContentConfig;
   onSaveQuestion: (question: Question) => void;
-  onBulkAddQuestions: (questions: Question[]) => void;
+  onImportFile: (
+    fileRecord: UploadedFileRecord,
+    questionsToAdd: Question[]
+  ) => void;
+  onRenameFile: (fileId: string, newName: string) => void;
+  onSaveFileQuestions: (
+    fileId: string,
+    updatedFileQuestions: Question[],
+    deletedQuestionIds: string[]
+  ) => void;
+  onDeleteFile: (fileId: string, mode: FileDeleteMode) => void;
   onDeleteQuestion: (id: string) => void;
   onBulkDeleteQuestions: (ids: string[]) => void;
-  onBulkChangeCategory: (ids: string[], newCategory: string) => void;
+  onBulkChangeCategories: (
+    ids: string[],
+    targetCategories: string[],
+    mode: 'replace' | 'append'
+  ) => void;
+  onBulkChangeTags: (
+    ids: string[],
+    targetTags: string[],
+    mode: 'replace' | 'append'
+  ) => void;
   onDeleteAllQuestions: () => void;
+  onDeduplicateQuestions: () => void;
+  onNormalizeAllLevels: () => void;
   onAddCategory: (name: string) => void;
   onRenameCategory: (oldName: string, newName: string) => void;
   onMoveCategory: (index: number, direction: -1 | 1) => void;
@@ -51,20 +84,27 @@ interface AdminDashboardProps {
   onLogout: () => void;
 }
 
-type AdminTab = 'questions' | 'categories' | 'exams' | 'content';
+type AdminTab = 'questions' | 'files' | 'categories' | 'exams' | 'content';
 
 export function AdminDashboard({
   questions,
   examConfigs,
   categories,
   tags,
+  uploadedFiles,
   siteContent,
   onSaveQuestion,
-  onBulkAddQuestions,
+  onImportFile,
+  onRenameFile,
+  onSaveFileQuestions,
+  onDeleteFile,
   onDeleteQuestion,
   onBulkDeleteQuestions,
-  onBulkChangeCategory,
+  onBulkChangeCategories,
+  onBulkChangeTags,
   onDeleteAllQuestions,
+  onDeduplicateQuestions,
+  onNormalizeAllLevels,
   onAddCategory,
   onRenameCategory,
   onMoveCategory,
@@ -83,21 +123,38 @@ export function AdminDashboard({
   onLogout,
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('questions');
+  const showScenicBg = shouldRenderScenicBackground(siteContent);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      {/* Admin Header Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-900 px-6 py-5 text-white shadow-sm">
-        <div className="flex items-center gap-3.5">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-blue-300">
-            <ShieldCheck className="h-6 w-6" />
-          </div>
+    <div className="relative flex-1 overflow-x-clip">
+      {showScenicBg && (
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 z-0 bg-cover bg-right-bottom bg-no-repeat"
+            style={{ backgroundImage: 'url("/images/bg-exam-classroom.jpg")' }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 z-0 bg-white/45 backdrop-blur-[1px]"
+          />
+        </>
+      )}
+
+      <div className="relative z-10 mx-auto max-w-6xl px-4 pt-6 pb-20 sm:px-6 sm:pt-8 sm:pb-24">
+        {/* Admin Header Banner */}
+        <div className="relative overflow-hidden flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-slate-700/60 bg-gradient-to-r from-slate-900 via-[#0F254A] to-slate-900 px-6 py-5 text-white shadow-lg">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-amber-300 ring-1 ring-white/15">
+              <ShieldCheck className="h-6 w-6" />
+            </div>
           <div>
             <h1 className="text-xl font-bold sm:text-2xl">
               {siteContent.adminTitle}
             </h1>
             <p className="text-xs text-slate-300 sm:text-sm">
-              {questions.length} câu hỏi &bull; {categories.length}{' '}
+              {questions.length} câu hỏi &bull; {uploadedFiles.length} file tải
+              lên &bull; {categories.length}{' '}
               {siteContent.categoryLabel.toLowerCase()} &bull;{' '}
               {examConfigs.filter((c) => c.isActive).length}/
               {examConfigs.length} hình thức thi đang mở
@@ -134,8 +191,8 @@ export function AdminDashboard({
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="mt-6 flex flex-wrap gap-1 border-b border-slate-200">
+        {/* Tabs */}
+        <div className="mt-5 flex flex-wrap gap-1 rounded-2xl border border-white/85 bg-white/88 px-3 pt-1.5 shadow-xs backdrop-blur-md">
         <button
           type="button"
           onClick={() => setActiveTab('questions')}
@@ -147,6 +204,21 @@ export function AdminDashboard({
         >
           <Database className="h-4 w-4" />
           <span>{siteContent.adminTabQuestions}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('files')}
+          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition-colors ${
+            activeTab === 'files'
+              ? 'border-blue-700 text-blue-700'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <FileSpreadsheet className="h-4 w-4" />
+          <span>
+            {siteContent.adminTabFiles} ({uploadedFiles.length})
+          </span>
         </button>
 
         <button
@@ -200,11 +272,26 @@ export function AdminDashboard({
             tags={tags}
             siteContent={siteContent}
             onSaveQuestion={onSaveQuestion}
-            onBulkAddQuestions={onBulkAddQuestions}
+            onImportFile={onImportFile}
             onDeleteQuestion={onDeleteQuestion}
             onBulkDeleteQuestions={onBulkDeleteQuestions}
-            onBulkChangeCategory={onBulkChangeCategory}
+            onBulkChangeCategories={onBulkChangeCategories}
+            onBulkChangeTags={onBulkChangeTags}
             onDeleteAllQuestions={onDeleteAllQuestions}
+            onDeduplicateQuestions={onDeduplicateQuestions}
+            onNormalizeAllLevels={onNormalizeAllLevels}
+          />
+        ) : activeTab === 'files' ? (
+          <UploadedFilesManager
+            uploadedFiles={uploadedFiles}
+            questions={questions}
+            categories={categories}
+            tags={tags}
+            siteContent={siteContent}
+            onImportFile={onImportFile}
+            onRenameFile={onRenameFile}
+            onSaveFileQuestions={onSaveFileQuestions}
+            onDeleteFile={onDeleteFile}
           />
         ) : activeTab === 'categories' ? (
           <CategoryTagManager
@@ -243,6 +330,7 @@ export function AdminDashboard({
             onSaveSiteContent={onSaveSiteContent}
           />
         )}
+      </div>
       </div>
     </div>
   );

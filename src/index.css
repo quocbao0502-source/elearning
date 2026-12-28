@@ -13,6 +13,51 @@
   }
 }
 
+/* EVN layered daylight atmospheric backdrop (used when backgroundMode === 'default') */
+.evn-default-backdrop {
+  background-color: #f3f7fd;
+  background-image:
+    radial-gradient(ellipse 68% 45% at 12% 0%, rgba(37, 99, 235, 0.13), transparent 70%),
+    radial-gradient(ellipse 55% 40% at 92% 10%, rgba(245, 158, 11, 0.12), transparent 68%),
+    radial-gradient(ellipse 60% 45% at 50% 100%, rgba(14, 165, 233, 0.09), transparent 70%),
+    linear-gradient(to right, rgba(30, 64, 175, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 64, 175, 0.035) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+}
+
+@keyframes evnFloatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes evnSpinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-evn-float {
+  animation: evnFloatSlow 6s ease-in-out infinite;
+}
+
+.animate-evn-spin-slow {
+  animation: evnSpinSlow 42s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-evn-float,
+  .animate-evn-spin-slow {
+    animation: none;
+  }
+}
+
 /* Custom subtle scrollbar for question grids and modals */
 ::-webkit-scrollbar {
   width: 6px;

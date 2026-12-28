@@ -1,26 +1,41 @@
-import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import {
-  CheckCircle2,
   CheckSquare,
+  Copy,
   Download,
   Edit3,
   FileSpreadsheet,
   Plus,
   Search,
+  Sparkles,
   Square,
   Trash2,
   Upload,
   X,
-  XCircle,
 } from 'lucide-react';
-import type { OptionKey, Question, SiteContentConfig } from '../../types/quiz';
+import type {
+  OptionKey,
+  Question,
+  SiteContentConfig,
+  UploadedFileRecord,
+} from '../../types/quiz';
 import {
   downloadTemplateFile,
   exportQuestionsToExcel,
-  parseQuestionImportFile,
-  type ParsedImportRow,
 } from '../../utils/excel';
-import { extractUniqueCategoriesAndTags } from '../../utils/examGenerator';
+import {
+  extractUniqueCategoriesAndTags,
+  getQuestionCategories,
+  parseCommaSeparatedList,
+  type TagMatchMode,
+} from '../../utils/examGenerator';
+import { countDuplicateQuestions } from '../../utils/dedupeQuestions';
+import {
+  expandCategoriesAndTagsWithLevels,
+  matchesSelectedCategoriesCumulative,
+  matchesSelectedTagsCumulative,
+} from '../../utils/levelExpander';
+import { FileImportModal } from './FileImportModal';
 import { MediaInputField } from './MediaInputField';
 
 interface QuestionManagerProps {
@@ -29,11 +44,25 @@ interface QuestionManagerProps {
   tags: string[];
   siteContent: SiteContentConfig;
   onSaveQuestion: (question: Question) => void;
-  onBulkAddQuestions: (newQuestions: Question[]) => void;
+  onImportFile: (
+    fileRecord: UploadedFileRecord,
+    questionsToAdd: Question[]
+  ) => void;
   onDeleteQuestion: (id: string) => void;
   onBulkDeleteQuestions: (ids: string[]) => void;
-  onBulkChangeCategory: (ids: string[], newCategory: string) => void;
+  onBulkChangeCategories: (
+    ids: string[],
+    targetCategories: string[],
+    mode: 'replace' | 'append'
+  ) => void;
+  onBulkChangeTags: (
+    ids: string[],
+    targetTags: string[],
+    mode: 'replace' | 'append'
+  ) => void;
   onDeleteAllQuestions: () => void;
+  onDeduplicateQuestions: () => void;
+  onNormalizeAllLevels: () => void;
 }
 
 const OPTION_KEYS: OptionKey[] = ['A', 'B', 'C', 'D'];
@@ -48,7 +77,7 @@ interface QuestionFormState {
   optionD: string;
   correctAnswer: OptionKey;
   explanation: string;
-  category: string;
+  categoriesText: string;
   tagsText: string;
 }
 
@@ -62,7 +91,7 @@ function buildEmptyForm(defaultCategory: string, defaultTag: string): QuestionFo
     optionD: '',
     correctAnswer: 'A',
     explanation: '',
-    category: defaultCategory,
+    categoriesText: defaultCategory,
     tagsText: defaultTag,
   };
 }
@@ -73,12 +102,19 @@ export function QuestionManager({
   tags,
   siteContent,
   onSaveQuestion,
-  onBulkAddQuestions,
+  onImportFile,
   onDeleteQuestion,
   onBulkDeleteQuestions,
-  onBulkChangeCategory,
+  onBulkChangeCategories,
+  onBulkChangeTags,
   onDeleteAllQuestions,
+  onDeduplicateQuestions,
+  onNormalizeAllLevels,
 }: QuestionManagerProps) {
+  const duplicateCount = useMemo(
+    () => countDuplicateQuestions(questions),
+    [questions]
+  );
   const { categories: questionCategories, tags: questionTags } = useMemo(
     () => extractUniqueCategoriesAndTags(questions),
     [questions]
@@ -96,12 +132,24 @@ export function QuestionManager({
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('ALL');
-  const [tagFilter, setTagFilter] = useState('ALL');
+  const [selectedFilterCategories, setSelectedFilterCategories] = useState<
+    string[]
+  >([]);
+  const [categoryMatchMode, setCategoryMatchMode] =
+    useState<TagMatchMode>('any');
+  const [selectedFilterTags, setSelectedFilterTags] = useState<string[]>([]);
+  const [tagMatchMode, setTagMatchMode] = useState<TagMatchMode>('any');
 
-  // Bulk selection state
+  // Pagination state (keeps 1,000 - 10,000+ questions fast and smooth)
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+
+  // Bulk selection & multi-edit state
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [bulkTargetCategory, setBulkTargetCategory] = useState<string>('');
+  const [bulkCategories, setBulkCategories] = useState<string[]>([]);
+  const [bulkCatMode, setBulkCatMode] = useState<'replace' | 'append'>('replace');
+  const [bulkTags, setBulkTags] = useState<string[]>([]);
+  const [bulkTagMode, setBulkTagMode] = useState<'replace' | 'append'>('append');
 
   // Create / Edit modal state
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -111,17 +159,20 @@ export function QuestionManager({
 
   // Import modal state
   const [isImportOpen, setIsImportOpen] = useState(false);
-  const [importRows, setImportRows] = useState<ParsedImportRow[] | null>(null);
-  const [importError, setImportError] = useState<string>('');
-  const [importFileName, setImportFileName] = useState<string>('');
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const filteredQuestions = useMemo(() => {
     const qLower = searchQuery.trim().toLowerCase();
     return questions.filter((item) => {
-      const catOk =
-        categoryFilter === 'ALL' || item.category === categoryFilter;
-      const tagOk = tagFilter === 'ALL' || item.tags.includes(tagFilter);
+      const catOk = matchesSelectedCategoriesCumulative(
+        getQuestionCategories(item),
+        selectedFilterCategories,
+        categoryMatchMode
+      );
+      const tagOk = matchesSelectedTagsCumulative(
+        item,
+        selectedFilterTags,
+        tagMatchMode
+      );
       if (!catOk || !tagOk) return false;
       if (!qLower) return true;
 
@@ -134,7 +185,14 @@ export function QuestionManager({
         (item.explanation && item.explanation.toLowerCase().includes(qLower))
       );
     });
-  }, [questions, searchQuery, categoryFilter, tagFilter]);
+  }, [
+    questions,
+    searchQuery,
+    selectedFilterCategories,
+    categoryMatchMode,
+    selectedFilterTags,
+    tagMatchMode,
+  ]);
 
   const openCreateModal = () => {
     setFormState(buildEmptyForm(categories[0] ?? '', tags[0] ?? ''));
@@ -152,7 +210,7 @@ export function QuestionManager({
       optionD: q.options.D,
       correctAnswer: q.correctAnswer,
       explanation: q.explanation || '',
-      category: q.category,
+      categoriesText: getQuestionCategories(q).join(', '),
       tagsText: q.tags.join(', '),
     });
     setIsFormOpen(true);
@@ -161,10 +219,10 @@ export function QuestionManager({
   const handleFormSubmit = (e: FormEvent) => {
     e.preventDefault();
     const now = new Date().toISOString();
-    const parsedTags = formState.tagsText
-      .split(/[,;|]/)
-      .map((t) => t.trim())
-      .filter(Boolean);
+    const parsedCategories = parseCommaSeparatedList(formState.categoriesText);
+    const finalCategories =
+      parsedCategories.length > 0 ? parsedCategories : ['Chưa phân loại'];
+    const parsedTags = parseCommaSeparatedList(formState.tagsText);
 
     const existing = formState.id
       ? questions.find((q) => q.id === formState.id)
@@ -182,8 +240,11 @@ export function QuestionManager({
       },
       correctAnswer: formState.correctAnswer,
       explanation: formState.explanation.trim() || undefined,
-      category: formState.category.trim() || 'Chưa phân loại',
+      category: finalCategories[0],
+      categories: finalCategories,
       tags: parsedTags,
+      sourceFileId: existing?.sourceFileId,
+      sourceFileName: existing?.sourceFileName,
       createdAt: existing ? existing.createdAt : now,
       updatedAt: now,
     };
@@ -192,74 +253,86 @@ export function QuestionManager({
     setIsFormOpen(false);
   };
 
-  const handleFileSelect = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setImportError('');
-    setImportRows(null);
-    setImportFileName(file.name);
-
-    try {
-      const parsed = await parseQuestionImportFile(file);
-      setImportRows(parsed);
-    } catch (err) {
-      setImportError(
-        err instanceof Error
-          ? err.message
-          : 'Không thể đọc file. Vui lòng kiểm tra lại định dạng Excel hoặc CSV.'
-      );
-    } finally {
-      e.target.value = '';
-    }
-  };
-
-  const validImportQuestions = useMemo(
-    () => (importRows ? importRows.filter((r) => r.question && !r.error) : []),
-    [importRows]
+  const activeModalCategories = useMemo(
+    () => parseCommaSeparatedList(formState.categoriesText),
+    [formState.categoriesText]
   );
 
-  const invalidImportRows = useMemo(
-    () => (importRows ? importRows.filter((r) => r.error) : []),
-    [importRows]
-  );
-
-  const handleConfirmImport = () => {
-    if (validImportQuestions.length === 0) return;
-    const now = new Date().toISOString();
-    const toAdd: Question[] = validImportQuestions.map((row, index) => ({
-      ...row.question!,
-      id: `q-imp-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 5)}`,
-      createdAt: now,
-      updatedAt: now,
-    }));
-
-    onBulkAddQuestions(toAdd);
-    setIsImportOpen(false);
-    setImportRows(null);
-    setImportFileName('');
-  };
-
-  const handleAppendQuickTag = (tag: string) => {
-    const current = formState.tagsText
-      .split(/[,;|]/)
-      .map((t) => t.trim())
-      .filter(Boolean);
-    if (current.includes(tag)) return;
+  const handleToggleQuickCategory = (cat: string) => {
+    const next = activeModalCategories.includes(cat)
+      ? activeModalCategories.filter((c) => c !== cat)
+      : [...activeModalCategories, cat];
     setFormState((prev) => ({
       ...prev,
-      tagsText: [...current, tag].join(', '),
+      categoriesText: next.join(', '),
     }));
   };
 
-  const visibleSelectedCount = useMemo(() => {
-    const visibleSet = new Set(filteredQuestions.map((q) => q.id));
-    return selectedIds.filter((id) => visibleSet.has(id)).length;
-  }, [filteredQuestions, selectedIds]);
+  const activeModalTags = useMemo(
+    () => parseCommaSeparatedList(formState.tagsText),
+    [formState.tagsText]
+  );
 
-  const allVisibleSelected =
+  const handleToggleQuickTag = (tag: string) => {
+    const next = activeModalTags.includes(tag)
+      ? activeModalTags.filter((t) => t !== tag)
+      : [...activeModalTags, tag];
+    setFormState((prev) => ({
+      ...prev,
+      tagsText: next.join(', '),
+    }));
+  };
+
+  const handleAutoExpandModalLevels = () => {
+    const expanded = expandCategoriesAndTagsWithLevels(
+      formState.categoriesText,
+      formState.tagsText,
+      { existingCategories: categories, existingTags: tags, cumulative: true }
+    );
+    setFormState((prev) => ({
+      ...prev,
+      categoriesText: expanded.categories.join(', '),
+      tagsText: expanded.tags.join(', '),
+    }));
+  };
+
+  const toggleFilterCategory = (cat: string) => {
+    setSelectedFilterCategories((prev) =>
+      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+    );
+  };
+
+  const toggleFilterTag = (tag: string) => {
+    setSelectedFilterTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
+
+  const totalPages = Math.max(1, Math.ceil(filteredQuestions.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const pagedQuestions = useMemo(
+    () => filteredQuestions.slice(startIndex, startIndex + pageSize),
+    [filteredQuestions, startIndex, pageSize]
+  );
+
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
+  const filteredSelectedCount = useMemo(
+    () => filteredQuestions.filter((q) => selectedSet.has(q.id)).length,
+    [filteredQuestions, selectedSet]
+  );
+
+  const pageSelectedCount = useMemo(
+    () => pagedQuestions.filter((q) => selectedSet.has(q.id)).length,
+    [pagedQuestions, selectedSet]
+  );
+
+  const allPageSelected =
+    pagedQuestions.length > 0 && pageSelectedCount === pagedQuestions.length;
+  const allFilteredSelected =
     filteredQuestions.length > 0 &&
-    visibleSelectedCount === filteredQuestions.length;
+    filteredSelectedCount === filteredQuestions.length;
 
   const toggleSelectQuestion = (id: string) => {
     setSelectedIds((prev) =>
@@ -267,13 +340,23 @@ export function QuestionManager({
     );
   };
 
-  const toggleSelectAllVisible = () => {
-    const visibleIds = filteredQuestions.map((q) => q.id);
-    if (allVisibleSelected) {
-      const visibleSet = new Set(visibleIds);
-      setSelectedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+  const toggleSelectPage = () => {
+    const pageIds = pagedQuestions.map((q) => q.id);
+    if (allPageSelected) {
+      const pageSet = new Set(pageIds);
+      setSelectedIds((prev) => prev.filter((id) => !pageSet.has(id)));
     } else {
-      setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
+  const toggleSelectAllFiltered = () => {
+    const filteredIds = filteredQuestions.map((q) => q.id);
+    if (allFilteredSelected) {
+      const filteredSet = new Set(filteredIds);
+      setSelectedIds((prev) => prev.filter((id) => !filteredSet.has(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...filteredIds])));
     }
   };
 
@@ -289,12 +372,28 @@ export function QuestionManager({
     }
   };
 
-  const handleBulkApplyCategory = () => {
-    const target = bulkTargetCategory.trim();
-    if (selectedIds.length === 0 || !target) return;
-    onBulkChangeCategory(selectedIds, target);
-    setSelectedIds([]);
-    setBulkTargetCategory('');
+  const toggleBulkCategory = (cat: string) => {
+    setBulkCategories((prev) =>
+      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+    );
+  };
+
+  const toggleBulkTag = (tag: string) => {
+    setBulkTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
+
+  const handleBulkApplyCategories = () => {
+    if (selectedIds.length === 0 || bulkCategories.length === 0) return;
+    onBulkChangeCategories(selectedIds, bulkCategories, bulkCatMode);
+    setBulkCategories([]);
+  };
+
+  const handleBulkApplyTags = () => {
+    if (selectedIds.length === 0 || bulkTags.length === 0) return;
+    onBulkChangeTags(selectedIds, bulkTags, bulkTagMode);
+    setBulkTags([]);
   };
 
   return (
@@ -339,14 +438,64 @@ export function QuestionManager({
             <span>Xuất Excel</span>
           </button>
 
+          {questions.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                if (
+                  window.confirm(
+                    `Chuẩn hóa tự động Nhóm kiến thức & Thẻ theo bậc lũy tiến (1–7) cho toàn bộ ${questions.length} câu hỏi và dọn các mục bậc bị tách lẻ?`
+                  )
+                ) {
+                  onNormalizeAllLevels();
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 sm:text-sm"
+              title="Tự động mở rộng bậc lũy tiến (1–7) và dọn các mục 'bậc 2', 'bậc 3'... bị tách lẻ"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>Chuẩn hóa bậc (1–7)</span>
+            </button>
+          )}
+
+          {questions.length > 0 && (
+            <button
+              type="button"
+              disabled={duplicateCount === 0}
+              onClick={() => {
+                if (duplicateCount === 0) return;
+                if (
+                  window.confirm(
+                    `Phát hiện ${duplicateCount} câu hỏi trùng lặp (giống nội dung & đáp án). Xóa các bản trùng và gộp thẻ/nhóm kiến thức còn thiếu vào câu giữ lại?`
+                  )
+                ) {
+                  onDeduplicateQuestions();
+                  setSelectedIds([]);
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold sm:text-sm ${
+                duplicateCount > 0
+                  ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                  : 'cursor-default border-slate-200 bg-slate-50 text-slate-400'
+              }`}
+              title={
+                duplicateCount > 0
+                  ? `Loại bỏ ${duplicateCount} câu hỏi trùng lặp`
+                  : 'Không phát hiện câu hỏi trùng lặp'
+              }
+            >
+              <Copy className="h-4 w-4" />
+              <span>
+                {duplicateCount > 0
+                  ? `Xóa ${duplicateCount} câu trùng`
+                  : 'Không có câu trùng'}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={() => {
-              setImportRows(null);
-              setImportError('');
-              setImportFileName('');
-              setIsImportOpen(true);
-            }}
+            onClick={() => setIsImportOpen(true)}
             className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 sm:text-sm"
           >
             <Upload className="h-4 w-4" />
@@ -385,8 +534,8 @@ export function QuestionManager({
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="mt-5 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-12">
-        <div className="relative md:col-span-5">
+      <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+        <div className="relative">
           <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
           <input
             type="text"
@@ -397,95 +546,381 @@ export function QuestionManager({
           />
         </div>
 
-        <div className="md:col-span-4">
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="w-full truncate rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
-          >
-            <option value="ALL">{siteContent.categoryAllLabel}</option>
-            {filterCategories.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="md:col-span-3">
-          <select
-            value={tagFilter}
-            onChange={(e) => setTagFilter(e.target.value)}
-            className="w-full truncate rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
-          >
-            <option value="ALL">{siteContent.tagAllLabel}</option>
-            {filterTags.map((tag) => (
-              <option key={tag} value={tag}>
-                {tag}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Bulk Selection Bar */}
-      {filteredQuestions.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5">
-          <button
-            type="button"
-            onClick={toggleSelectAllVisible}
-            className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 hover:text-blue-700 sm:text-sm"
-          >
-            {allVisibleSelected ? (
-              <CheckSquare className="h-4 w-4 text-blue-700" />
-            ) : (
-              <Square className="h-4 w-4 text-slate-400" />
-            )}
-            <span>
-              {allVisibleSelected
-                ? `Bỏ chọn tất cả (${filteredQuestions.length} câu đang hiển thị)`
-                : `Chọn tất cả đang hiển thị (${filteredQuestions.length} câu)`}
-            </span>
-          </button>
-
-          {selectedIds.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">
-                Đã chọn {selectedIds.length} câu
+        {filterCategories.length > 0 && (
+          <div className="border-t border-slate-100 pt-3">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                {siteContent.categoryLabel}{' '}
+                <span className="font-normal normal-case text-slate-400">
+                  (có thể chọn nhiều mục)
+                </span>
               </span>
 
-              <div className="flex items-center gap-1.5">
-                <select
-                  value={bulkTargetCategory}
-                  onChange={(e) => setBulkTargetCategory(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-blue-500 focus:outline-none"
-                >
-                  <option value="">-- Chuyển sang nhóm --</option>
-                  {categories.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                  <option value="Chưa phân loại">Chưa phân loại</option>
-                </select>
-                <button
-                  type="button"
-                  disabled={!bulkTargetCategory}
-                  onClick={handleBulkApplyCategory}
-                  className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Áp dụng
-                </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedFilterCategories.length >= 2 && (
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => setCategoryMatchMode('any')}
+                      className={`rounded-md px-2 py-0.5 transition-colors ${
+                        categoryMatchMode === 'any'
+                          ? 'bg-white text-blue-700 shadow-2xs'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      Khớp 1 mục
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCategoryMatchMode('all')}
+                      className={`rounded-md px-2 py-0.5 transition-colors ${
+                        categoryMatchMode === 'all'
+                          ? 'bg-white text-blue-700 shadow-2xs'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      Khớp đủ {selectedFilterCategories.length} mục
+                    </button>
+                  </div>
+                )}
+
+                {selectedFilterCategories.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFilterCategories([])}
+                    className="text-xs font-semibold text-rose-600 hover:text-rose-700"
+                  >
+                    Bỏ chọn ({selectedFilterCategories.length})
+                  </button>
+                )}
               </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSelectedFilterCategories([])}
+                className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  selectedFilterCategories.length === 0
+                    ? 'border-blue-600 bg-blue-600 text-white'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                {siteContent.categoryAllLabel}
+              </button>
+              {filterCategories.map((cat) => {
+                const isActive = selectedFilterCategories.includes(cat);
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => toggleFilterCategory(cat)}
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      isActive
+                        ? 'border-blue-600 bg-blue-600 text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:bg-blue-50/60'
+                    }`}
+                  >
+                    {isActive ? `✓ ${cat}` : cat}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {filterTags.length > 0 && (
+          <div className="border-t border-slate-100 pt-3">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                {siteContent.tagLabel}{' '}
+                <span className="font-normal normal-case text-slate-400">
+                  (có thể chọn nhiều thẻ)
+                </span>
+              </span>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedFilterTags.length >= 2 && (
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => setTagMatchMode('any')}
+                      className={`rounded-md px-2 py-0.5 transition-colors ${
+                        tagMatchMode === 'any'
+                          ? 'bg-white text-blue-700 shadow-2xs'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      Khớp 1 thẻ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTagMatchMode('all')}
+                      className={`rounded-md px-2 py-0.5 transition-colors ${
+                        tagMatchMode === 'all'
+                          ? 'bg-white text-blue-700 shadow-2xs'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      Khớp đủ {selectedFilterTags.length} thẻ
+                    </button>
+                  </div>
+                )}
+
+                {selectedFilterTags.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFilterTags([])}
+                    className="text-xs font-semibold text-rose-600 hover:text-rose-700"
+                  >
+                    Bỏ chọn ({selectedFilterTags.length})
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSelectedFilterTags([])}
+                className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  selectedFilterTags.length === 0
+                    ? 'border-blue-600 bg-blue-600 text-white'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                {siteContent.tagAllLabel}
+              </button>
+              {filterTags.map((tag) => {
+                const isActive = selectedFilterTags.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => toggleFilterTag(tag)}
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      isActive
+                        ? 'border-amber-500 bg-amber-500 text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-amber-300 hover:bg-amber-50/60'
+                    }`}
+                  >
+                    {isActive ? `✓ ${tag}` : tag}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Bulk Selection & Multi-Edit Bar */}
+      {filteredQuestions.length > 0 && (
+        <div className="mt-3 space-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={toggleSelectPage}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:text-blue-700 sm:text-sm"
+              >
+                {allPageSelected ? (
+                  <CheckSquare className="h-4 w-4 text-blue-700" />
+                ) : (
+                  <Square className="h-4 w-4 text-slate-400" />
+                )}
+                <span>
+                  {allPageSelected
+                    ? `Bỏ chọn trang này (${pagedQuestions.length})`
+                    : `Chọn trang này (${pagedQuestions.length})`}
+                </span>
+              </button>
 
               <button
                 type="button"
-                onClick={handleBulkDeleteSelected}
-                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                onClick={toggleSelectAllFiltered}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
               >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Xóa đã chọn</span>
+                {allFilteredSelected
+                  ? `Bỏ chọn toàn bộ (${filteredQuestions.length} câu)`
+                  : `Chọn toàn bộ đang lọc (${filteredQuestions.length} câu)`}
               </button>
+
+              {selectedIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds([])}
+                  className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                >
+                  Xóa chọn ({selectedIds.length})
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+              <span>
+                Hiển thị{' '}
+                <strong>
+                  {startIndex + 1}–
+                  {Math.min(startIndex + pageSize, filteredQuestions.length)}
+                </strong>{' '}
+                / {filteredQuestions.length} câu
+              </span>
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700"
+              >
+                <option value={25}>25 / trang</option>
+                <option value={50}>50 / trang</option>
+                <option value={100}>100 / trang</option>
+              </select>
+            </div>
+          </div>
+
+          {selectedIds.length > 0 && (
+            <div className="space-y-3 border-t border-slate-100 pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">
+                  Đang chọn {selectedIds.length} câu hỏi — Tác động hàng loạt:
+                </span>
+                <button
+                  type="button"
+                  onClick={handleBulkDeleteSelected}
+                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Xóa {selectedIds.length} câu đã chọn</span>
+                </button>
+              </div>
+
+              <div className="grid gap-3 lg:grid-cols-2">
+                {/* Bulk Multi-Category */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-700">
+                      Cập nhật nhiều {siteContent.categoryLabel}
+                    </span>
+                    <select
+                      value={bulkCatMode}
+                      onChange={(e) =>
+                        setBulkCatMode(
+                          e.target.value as 'replace' | 'append'
+                        )
+                      }
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700"
+                    >
+                      <option value="replace">Thay thế nhóm hiện tại</option>
+                      <option value="append">Thêm vào nhóm sẵn có</option>
+                    </select>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1">
+                    {categories.map((cat) => {
+                      const active = bulkCategories.includes(cat);
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => toggleBulkCategory(cat)}
+                          className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                            active
+                              ? 'border-blue-600 bg-blue-600 text-white'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          {active ? `✓ ${cat}` : `+ ${cat}`}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => toggleBulkCategory('Chưa phân loại')}
+                      className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                        bulkCategories.includes('Chưa phân loại')
+                          ? 'border-blue-600 bg-blue-600 text-white'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      {bulkCategories.includes('Chưa phân loại')
+                        ? '✓ Chưa phân loại'
+                        : '+ Chưa phân loại'}
+                    </button>
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={bulkCategories.length === 0}
+                      onClick={handleBulkApplyCategories}
+                      className="rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Áp dụng {bulkCategories.length} nhóm cho{' '}
+                      {selectedIds.length} câu
+                    </button>
+                  </div>
+                </div>
+
+                {/* Bulk Multi-Tag */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-700">
+                      Cập nhật nhiều {siteContent.tagLabel}
+                    </span>
+                    <select
+                      value={bulkTagMode}
+                      onChange={(e) =>
+                        setBulkTagMode(
+                          e.target.value as 'replace' | 'append'
+                        )
+                      }
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700"
+                    >
+                      <option value="append">Thêm vào thẻ sẵn có</option>
+                      <option value="replace">Thay thế toàn bộ thẻ</option>
+                    </select>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1">
+                    {tags.length === 0 ? (
+                      <span className="text-[11px] text-slate-400">
+                        Chưa có thẻ phân loại nào.
+                      </span>
+                    ) : (
+                      tags.map((tag) => {
+                        const active = bulkTags.includes(tag);
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => toggleBulkTag(tag)}
+                            className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                              active
+                                ? 'border-amber-500 bg-amber-500 text-white'
+                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                            }`}
+                          >
+                            {active ? `✓ ${tag}` : `+ ${tag}`}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={bulkTags.length === 0}
+                      onClick={handleBulkApplyTags}
+                      className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Áp dụng {bulkTags.length} thẻ cho {selectedIds.length} câu
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -500,8 +935,9 @@ export function QuestionManager({
               : 'Không có câu hỏi nào phù hợp với từ khóa / bộ lọc.'}
           </div>
         ) : (
-          filteredQuestions.map((q, index) => {
-            const isSelected = selectedIds.includes(q.id);
+          pagedQuestions.map((q, index) => {
+            const isSelected = selectedSet.has(q.id);
+            const displayNumber = startIndex + index + 1;
             return (
               <div
                 key={q.id}
@@ -529,11 +965,16 @@ export function QuestionManager({
                     <div className="flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">
-                          #{index + 1}
+                          #{displayNumber}
                         </span>
-                        <span className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
-                          {q.category}
-                        </span>
+                        {getQuestionCategories(q).map((cat) => (
+                          <span
+                            key={cat}
+                            className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700"
+                          >
+                            {cat}
+                          </span>
+                        ))}
                         {q.tags.map((t) => (
                           <span
                             key={t}
@@ -542,6 +983,12 @@ export function QuestionManager({
                             {t}
                           </span>
                         ))}
+                        {q.sourceFileName && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                            <FileSpreadsheet className="h-3 w-3" />
+                            {q.sourceFileName}
+                          </span>
+                        )}
                       </div>
 
                       <p className="mt-2.5 text-base font-semibold text-slate-900">
@@ -621,6 +1068,50 @@ export function QuestionManager({
           })
         )}
       </div>
+
+      {/* Pagination Bar */}
+      {totalPages > 1 && (
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600 sm:text-sm">
+          <span>
+            Trang <strong className="text-slate-900">{safePage}</strong> /{' '}
+            {totalPages} ({filteredQuestions.length} câu)
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage(1)}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50 disabled:opacity-40"
+            >
+              Đầu
+            </button>
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 disabled:opacity-40"
+            >
+              Trang trước
+            </button>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 disabled:opacity-40"
+            >
+              Trang sau
+            </button>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage(totalPages)}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50 disabled:opacity-40"
+            >
+              Cuối
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Add / Edit Question Modal */}
       {isFormOpen && (
@@ -714,45 +1205,59 @@ export function QuestionManager({
                 })}
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] text-slate-500">
+                    Có thể chọn nhiều nhóm &amp; thẻ cùng lúc
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleAutoExpandModalLevels}
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                    title="Tự động tách & mở rộng từ bậc thấp nhất lên bậc 7 và đồng bộ thẻ bậc"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>Tự động mở rộng bậc (1–7)</span>
+                  </button>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                    {siteContent.categoryLabel} *
+                    {siteContent.categoryLabel} * (cách nhau bằng dấu phẩy)
                   </label>
                   <input
                     type="text"
                     required
-                    list="category-suggestions"
-                    value={formState.category}
+                    value={formState.categoriesText}
                     onChange={(e) =>
-                      setFormState((s) => ({ ...s, category: e.target.value }))
+                      setFormState((s) => ({
+                        ...s,
+                        categoriesText: e.target.value,
+                      }))
                     }
-                    placeholder="Chọn hoặc nhập nhóm kiến thức mới"
+                    placeholder="VD: An toàn điện, Lý thuyết - Kỹ thuật bậc 1"
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
                   />
-                  <datalist id="category-suggestions">
-                    {categories.map((c) => (
-                      <option key={c} value={c} />
-                    ))}
-                  </datalist>
                   {categories.length > 0 && (
                     <div className="mt-1.5 flex flex-wrap gap-1">
-                      {categories.map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() =>
-                            setFormState((s) => ({ ...s, category: c }))
-                          }
-                          className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                            formState.category === c
-                              ? 'bg-blue-600 text-white'
-                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                          }`}
-                        >
-                          {c}
-                        </button>
-                      ))}
+                      {categories.map((c) => {
+                        const isSelected = activeModalCategories.includes(c);
+                        return (
+                          <button
+                            key={c}
+                            type="button"
+                            onClick={() => handleToggleQuickCategory(c)}
+                            className={`rounded border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                              isSelected
+                                ? 'border-blue-600 bg-blue-600 text-white'
+                                : 'border-transparent bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            }`}
+                          >
+                            {isSelected ? `✓ ${c}` : `+ ${c}`}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -772,19 +1277,27 @@ export function QuestionManager({
                   />
                   {tags.length > 0 && (
                     <div className="mt-1.5 flex flex-wrap gap-1">
-                      {tags.map((tag) => (
-                        <button
-                          key={tag}
-                          type="button"
-                          onClick={() => handleAppendQuickTag(tag)}
-                          className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-200"
-                        >
-                          + {tag}
-                        </button>
-                      ))}
+                      {tags.map((tag) => {
+                        const isSelected = activeModalTags.includes(tag);
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => handleToggleQuickTag(tag)}
+                            className={`rounded border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                              isSelected
+                                ? 'border-amber-500 bg-amber-500 text-white'
+                                : 'border-transparent bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            }`}
+                          >
+                            {isSelected ? `✓ ${tag}` : `+ ${tag}`}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
+              </div>
               </div>
 
               <div>
@@ -823,154 +1336,14 @@ export function QuestionManager({
       )}
 
       {/* Bulk Import Excel/CSV Modal */}
-      {isImportOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4 backdrop-blur-xs">
-          <div className="my-8 w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">
-                  Nhập câu hỏi hàng loạt (Excel / CSV)
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Hỗ trợ định dạng .xlsx, .xls và .csv theo cấu trúc file mẫu
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsImportOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="mt-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/70 p-3.5 text-xs text-slate-700">
-                <span>
-                  Chưa có file đúng chuẩn? Tải ngay file mẫu để điền câu hỏi:
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => downloadTemplateFile('xlsx')}
-                    className="rounded-lg bg-white px-2.5 py-1 font-semibold text-blue-700 shadow-2xs hover:bg-blue-100"
-                  >
-                    Mẫu .xlsx
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => downloadTemplateFile('csv')}
-                    className="rounded-lg bg-white px-2.5 py-1 font-semibold text-blue-700 shadow-2xs hover:bg-blue-100"
-                  >
-                    Mẫu .csv
-                  </button>
-                </div>
-              </div>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                onChange={handleFileSelect}
-                className="hidden"
-              />
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="mt-4 flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 px-6 py-8 text-center transition-colors hover:border-blue-400 hover:bg-blue-50/40"
-              >
-                <Upload className="h-8 w-8 text-blue-600" />
-                <span className="mt-2 text-sm font-semibold text-slate-800">
-                  {importFileName
-                    ? `Đã chọn: ${importFileName} (nhấn để chọn lại)`
-                    : 'Nhấn để chọn file .xlsx hoặc .csv từ máy tính'}
-                </span>
-                <span className="mt-1 text-xs text-slate-500">
-                  Các cột: Nội dung câu hỏi, Đáp án A/B/C/D, Đáp án đúng, Giải thích, Nhóm kiến thức, Loại thi / Thẻ
-                </span>
-              </button>
-
-              {importError && (
-                <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
-                  {importError}
-                </div>
-              )}
-
-              {importRows && (
-                <div className="mt-4 space-y-3">
-                  <div className="flex flex-wrap gap-3 text-sm">
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 font-semibold text-emerald-700">
-                      <CheckCircle2 className="h-4 w-4" />
-                      Hợp lệ: {validImportQuestions.length} câu
-                    </span>
-                    {invalidImportRows.length > 0 && (
-                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-rose-50 px-3 py-1.5 font-semibold text-rose-700">
-                        <XCircle className="h-4 w-4" />
-                        Lỗi định dạng: {invalidImportRows.length} dòng
-                      </span>
-                    )}
-                  </div>
-
-                  {invalidImportRows.length > 0 && (
-                    <div className="max-h-32 overflow-y-auto rounded-xl border border-rose-200 bg-rose-50/60 p-3 text-xs text-rose-800">
-                      {invalidImportRows.map((row) => (
-                        <div key={row.rowNumber}>
-                          <strong>Dòng {row.rowNumber}:</strong> {row.error}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {validImportQuestions.length > 0 && (
-                    <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
-                      <p className="mb-2 font-semibold text-slate-900">
-                        Xem trước câu hỏi hợp lệ:
-                      </p>
-                      <ul className="space-y-1.5">
-                        {validImportQuestions.slice(0, 5).map((r) => (
-                          <li
-                            key={r.rowNumber}
-                            className="truncate rounded bg-white px-2.5 py-1.5 shadow-2xs"
-                          >
-                            <span className="font-bold text-blue-700">
-                              [Đáp án {r.question?.correctAnswer}]
-                            </span>{' '}
-                            {r.question?.content}
-                          </li>
-                        ))}
-                        {validImportQuestions.length > 5 && (
-                          <li className="text-slate-500">
-                            ... và {validImportQuestions.length - 5} câu hỏi khác
-                          </li>
-                        )}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="mt-6 flex justify-end gap-2.5 border-t border-slate-100 pt-4">
-              <button
-                type="button"
-                onClick={() => setIsImportOpen(false)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Đóng
-              </button>
-              <button
-                type="button"
-                disabled={validImportQuestions.length === 0}
-                onClick={handleConfirmImport}
-                className="rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Nhập {validImportQuestions.length} câu hỏi
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <FileImportModal
+        isOpen={isImportOpen}
+        existingQuestions={questions}
+        categories={categories}
+        tags={tags}
+        onClose={() => setIsImportOpen(false)}
+        onConfirmImport={onImportFile}
+      />
     </div>
   );
 }

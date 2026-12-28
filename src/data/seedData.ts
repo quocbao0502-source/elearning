@@ -9,6 +9,16 @@ export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
   brandLogoUrl: '',
   navUserLabel: 'Người học',
   navAdminLabel: 'Quản trị',
+  showCoverPage: true,
+  coverBadge: 'Cổng Đào tạo & Sát hạch Trực tuyến EVN',
+  coverTitle: 'Học hết sức — Làm hết mình',
+  coverSubtitle:
+    'Tri thức là sức mạnh • Nền tảng ôn tập & thi thử trắc nghiệm nâng bậc, giữ bậc và an toàn điện.',
+  coverImageUrl: '/images/evn-cover-emblem.jpg',
+  coverLearnerDescription:
+    'Ôn tập linh hoạt theo nhóm kiến thức, bậc nghề hoặc tham gia thi thử mô phỏng sát hạch.',
+  coverAdminDescription:
+    'Quản trị ngân hàng câu hỏi, nhập & sửa trực tiếp file Excel, cấu hình đề thi & tùy biến giao diện.',
   backgroundMode: 'default',
   backgroundColor: '#f8fafc',
   backgroundImageUrl: '',
@@ -63,10 +73,12 @@ export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
     'Tùy chỉnh thêm mới, đổi tên, sắp xếp hoặc bỏ ra các đề mục và thẻ phân loại hiển thị cho Người học & trong cấu hình đề thi.',
   adminTitle: 'Trang Quản trị Hệ thống',
   adminTabQuestions: 'Ngân hàng câu hỏi',
+  adminTabFiles: 'File đã tải lên',
   adminTabCategories: 'Đề mục & Thẻ',
   adminTabExams: 'Hình thức Thi thử',
   adminTabContent: 'Nội dung & Giao diện',
-  footerText: 'EVN E-Learning MVP • Ứng dụng ôn tập & thi thử trắc nghiệm nội bộ',
+  footerText:
+    'EVN E-Learning MVP • Ứng dụng ôn tập & thi thử trắc nghiệm nội bộ - NQB',
 };
 
 export const DEFAULT_CATEGORIES: string[] = [
