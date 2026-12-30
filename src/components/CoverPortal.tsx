@@ -3,7 +3,6 @@ import {
   BookOpenCheck,
   ShieldCheck,
   Sparkles,
-  Zap,
 } from 'lucide-react';
 import type { SiteContentConfig } from '../types/quiz';
 import { AnimatedEvnEmblem } from './AnimatedEvnEmblem';
@@ -61,12 +60,14 @@ export function CoverPortal({
               <img
                 src={siteContent.brandLogoUrl}
                 alt={siteContent.brandName}
-                className="h-10 w-10 rounded-xl border border-amber-300/40 bg-white object-cover shadow-md"
+                className="h-10 w-10 shrink-0 rounded-xl border border-amber-300/40 bg-white object-cover shadow-md"
               />
             ) : (
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 shadow-md shadow-amber-500/20">
-                <Zap className="h-5 w-5 fill-slate-950" />
-              </div>
+              <img
+                src="/icons/app-logo.png"
+                alt={siteContent.brandName}
+                className="h-10 w-10 shrink-0 rounded-full object-cover shadow-md shadow-amber-500/20 ring-1 ring-amber-300/45"
+              />
             )}
             <div>
               <div className="flex items-center gap-2">

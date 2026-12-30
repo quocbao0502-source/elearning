@@ -1,0 +1,39 @@
+{
+  "id": "/",
+  "name": "EVN E-Learning | Ôn tập & Thi thử Trắc nghiệm",
+  "short_name": "EVN E-Learning",
+  "description": "Nền tảng ôn tập & thi thử trắc nghiệm nâng bậc, giữ bậc và an toàn điện nội bộ EVN.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#061226",
+  "theme_color": "#0b2447",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/icons/icon-144.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

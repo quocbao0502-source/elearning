@@ -732,7 +732,7 @@ export function SiteContentManager({
                       coverHeaderCredit: e.target.value,
                     }))
                   }
-                  placeholder="VD: Được phát triển từ Xí nghiệp Dịch vụ Điện lực Tây Ninh"
+                  placeholder="VD: Được phát triển bởi Nguyễn Quốc Bảo"
                   className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
                 />
               </div>

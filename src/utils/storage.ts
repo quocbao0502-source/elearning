@@ -253,12 +253,18 @@ export function saveTags(tags: string[]): void {
 
 const LEGACY_DEFAULT_FOOTER_TEXT =
   'EVN E-Learning MVP • Ứng dụng ôn tập & thi thử trắc nghiệm nội bộ';
+const LEGACY_DEFAULT_COVER_HEADER_CREDIT =
+  'Được phát triển từ Xí nghiệp Dịch vụ Điện lực Tây Ninh';
 
 function mergeSiteContent(partial: Partial<SiteContentConfig>): SiteContentConfig {
   const mergedFooter =
     partial.footerText === LEGACY_DEFAULT_FOOTER_TEXT
       ? DEFAULT_SITE_CONTENT.footerText
       : partial.footerText;
+  const mergedCoverHeaderCredit =
+    partial.coverHeaderCredit === LEGACY_DEFAULT_COVER_HEADER_CREDIT
+      ? DEFAULT_SITE_CONTENT.coverHeaderCredit
+      : partial.coverHeaderCredit;
 
   const hasCustomImage = Boolean(partial.backgroundImageUrl?.trim());
   const normalizedBackgroundMode =
@@ -274,6 +280,8 @@ function mergeSiteContent(partial: Partial<SiteContentConfig>): SiteContentConfi
     ...DEFAULT_SITE_CONTENT,
     ...partial,
     backgroundMode: normalizedBackgroundMode,
+    coverHeaderCredit:
+      mergedCoverHeaderCredit ?? DEFAULT_SITE_CONTENT.coverHeaderCredit,
     footerText: mergedFooter ?? DEFAULT_SITE_CONTENT.footerText,
     studySearchNote:
       partial.studySearchNote ??

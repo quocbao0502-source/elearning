@@ -14,7 +14,7 @@ export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
   questionFontScale: 'normal',
   cardOpacity: 92,
   showCoverPage: true,
-  coverHeaderCredit: 'Được phát triển từ Xí nghiệp Dịch vụ Điện lực Tây Ninh',
+  coverHeaderCredit: 'Được phát triển bởi Nguyễn Quốc Bảo',
   coverBadge: 'Cổng Đào tạo & Sát hạch Trực tuyến EVN',
   coverTitle: 'Học hết sức — Làm hết mình',
   coverSubtitle:

@@ -1,4 +1,4 @@
-import { BookOpenCheck, Home, ShieldCheck, Zap } from 'lucide-react';
+import { BookOpenCheck, Home, ShieldCheck } from 'lucide-react';
 import type { SiteContentConfig } from '../types/quiz';
 import { getAccentPalette } from '../utils/theme';
 
@@ -51,14 +51,14 @@ export function Navbar({
             <img
               src={siteContent.brandLogoUrl}
               alt={siteContent.brandName}
-              className="h-10 w-10 rounded-xl border border-slate-200 bg-white object-cover shadow-xs"
+              className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 bg-white object-cover shadow-xs"
             />
           ) : (
-            <div
-              className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm ${palette.brandIconGradient}`}
-            >
-              <Zap className="h-5 w-5" />
-            </div>
+            <img
+              src="/icons/app-logo.png"
+              alt={siteContent.brandName}
+              className="h-10 w-10 shrink-0 rounded-full object-cover shadow-sm"
+            />
           )}
           <div>
             <div className="flex items-center gap-2">
