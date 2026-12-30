@@ -749,10 +749,7 @@ export function PracticeView({
               />
             </div>
           )}
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
-            <Users className="h-6 w-6" />
-          </div>
-          <h2 className="mt-4 text-lg font-extrabold text-slate-900 sm:text-xl">
+          <h2 className="text-lg font-extrabold text-slate-900 sm:text-xl">
             {siteContent.teamScopePromptTitle ||
               'Chọn đội công tác để hiển thị câu hỏi'}
           </h2>
