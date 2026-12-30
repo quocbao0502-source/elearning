@@ -143,6 +143,54 @@ export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
   adminExamsTitle: 'Cấu hình hình thức Thi thử',
   adminExamsNote:
     'Thiết lập đề thi mẫu (Giữ bậc, Nâng bậc...), số câu, thời gian, nguồn câu hỏi và mức đạt',
+  updateSectionTitle: 'Cập nhật phiên bản mới nhất',
+  updateSectionDescription:
+    'Tải đồng bộ ngân hàng câu hỏi và giao diện mới nhất từ máy chủ GitHub & Vercel.',
+  updateButtonText: 'Cập nhật',
+  pwaSectionTitle: 'Hướng dẫn xuất ra màn hình thiết bị',
+  pwaSectionDescription:
+    'Đưa biểu tượng ứng dụng ra màn hình chính điện thoại hoặc máy tính để mở nhanh 1 chạm.',
+  pwaButtonText: 'Hướng dẫn xuất ra màn hình',
+  pwaModalTitle: 'Cài đặt App sang Màn Hình chính - PWA',
+  pwaBannerTitle: 'EVN E-Learning — Đưa ra màn hình chính',
+  pwaBannerSubtitle:
+    'Cài đặt ứng dụng lên điện thoại & máy tính để học tập, ôn luyện và thi thử cực nhanh.',
+  pwaFooterNote: 'Hoàn toàn miễn phí & không tốn dung lượng máy',
+  pwaIosGuide: {
+    heading: 'Hướng dẫn cài đặt trên iPhone & iPad (Safari)',
+    badge: 'iOS Safari',
+    intro:
+      'Hệ điều hành iOS (Apple) không hỗ trợ nút cài đặt tự động từ trình duyệt. Bạn chỉ cần thực hiện 3 bước đơn giản sau:',
+    step1:
+      'Mở đường link trên trình duyệt Safari, sau đó nhấn biểu tượng [Chia sẻ (Share)] ở thanh công cụ dưới đáy màn hình.',
+    step2:
+      'Cuộn xuống danh sách tính năng và chọn [+ Thêm vào MH chính (Add to Home Screen)].',
+    step3: 'Chạm vào chữ "Thêm" (Add) ở góc trên bên phải màn hình để hoàn tất.',
+    tip: 'Icon EVN E-Learning sẽ xuất hiện trên màn hình chính, mở trực tiếp tràn viền toàn màn hình cực nhanh!',
+  },
+  pwaAndroidGuide: {
+    heading: 'Hướng dẫn cài đặt trên điện thoại Android',
+    badge: 'Android OS',
+    intro:
+      'Nếu thiết bị chưa hiển thị thông báo cài đặt tự động, bạn chỉ cần thực hiện 3 bước đơn giản trên Chrome hoặc Cốc Cốc:',
+    step1: 'Mở ứng dụng trên trình duyệt Google Chrome hoặc Cốc Cốc.',
+    step2:
+      'Nhấn vào biểu tượng Menu [⋮ (3 dấu chấm)] ở góc trên bên phải màn hình.',
+    step3:
+      'Chọn mục [Cài đặt ứng dụng (hoặc Thêm vào MH chính)] sau đó nhấn Cài đặt để hoàn tất.',
+    tip: 'Biểu tượng EVN E-Learning sẽ xuất hiện ngay trên màn hình chính điện thoại Android của bạn!',
+  },
+  pwaDesktopGuide: {
+    heading: 'Hướng dẫn cài đặt trên Máy tính (PC / Mac)',
+    badge: 'Chrome & Edge',
+    intro:
+      'Cài đặt lên máy tính giúp ứng dụng chạy trong cửa sổ riêng biệt như phần mềm độc lập, không còn thanh địa chỉ trình duyệt:',
+    step1: 'Mở ứng dụng bằng trình duyệt Google Chrome hoặc Microsoft Edge.',
+    step2:
+      'Nhìn lên góc bên phải của thanh địa chỉ URL, nhấn vào biểu tượng [⊕ Cài đặt ứng dụng (Install App)] hoặc biểu tượng máy tính có mũi tên tải xuống.',
+    step3: 'Nhấn "Cài đặt" (Install) trên hộp thoại thông báo.',
+    tip: 'Icon EVN E-Learning sẽ xuất hiện trên màn hình Desktop và Start Menu để bạn mở làm việc bất kỳ lúc nào!',
+  },
   footerText:
     'EVN E-Learning MVP • Ứng dụng ôn tập & thi thử trắc nghiệm nội bộ - NQB',
 };

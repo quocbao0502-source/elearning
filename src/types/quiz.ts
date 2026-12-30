@@ -144,6 +144,16 @@ export interface CustomMediaBlock {
   isVisible: boolean;
 }
 
+export interface PwaPlatformGuide {
+  heading: string;
+  badge: string;
+  intro: string;
+  step1: string;
+  step2: string;
+  step3: string;
+  tip: string;
+}
+
 export interface SiteContentConfig {
   brandName: string;
   brandBadge: string;
@@ -245,5 +255,18 @@ export interface SiteContentConfig {
   adminFilesNote: string;
   adminExamsTitle: string;
   adminExamsNote: string;
+  updateSectionTitle: string;
+  updateSectionDescription: string;
+  updateButtonText: string;
+  pwaSectionTitle: string;
+  pwaSectionDescription: string;
+  pwaButtonText: string;
+  pwaModalTitle: string;
+  pwaBannerTitle: string;
+  pwaBannerSubtitle: string;
+  pwaFooterNote: string;
+  pwaIosGuide: PwaPlatformGuide;
+  pwaAndroidGuide: PwaPlatformGuide;
+  pwaDesktopGuide: PwaPlatformGuide;
   footerText: string;
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -10,6 +10,8 @@ import {
   Info,
   Layers,
   Power,
+  RefreshCw,
+  Smartphone,
   Sparkles,
 } from 'lucide-react';
 import type { SiteContentConfig } from '../../types/quiz';
@@ -22,8 +24,25 @@ import {
   type SiteContentFieldSpec,
 } from '../admin/AdminQuickEdit';
 import { CustomBlocksRenderer } from './CustomBlocksRenderer';
+import {
+  PwaInstallGuideModal,
+  type BeforeInstallPromptEvent,
+} from './PwaInstallGuideModal';
 
-type HomeEditSection = 'hero' | 'study' | 'practice' | 'exam' | 'note' | null;
+type HomeEditSection =
+  | 'hero'
+  | 'study'
+  | 'practice'
+  | 'exam'
+  | 'note'
+  | 'updateCard'
+  | 'pwaCard'
+  | null;
+
+export interface UpdateCheckResult {
+  status: 'updated' | 'reloading' | 'error';
+  message: string;
+}
 
 interface UserHomeProps {
   totalQuestions: number;
@@ -32,10 +51,13 @@ interface UserHomeProps {
   siteContent: SiteContentConfig;
   isAdminAuthenticated?: boolean;
   onSaveSiteContent?: (content: SiteContentConfig) => boolean | void;
+  onCheckLatestUpdate?: () => Promise<UpdateCheckResult>;
   onStartStudy: () => void;
   onStartPractice: () => void;
   onStartExam: () => void;
 }
+
+const JUST_UPDATED_MSG_KEY = 'evn_just_updated_msg_v1';
 
 export function UserHome({
   totalQuestions,
@@ -44,11 +66,67 @@ export function UserHome({
   siteContent,
   isAdminAuthenticated = false,
   onSaveSiteContent,
+  onCheckLatestUpdate,
   onStartStudy,
   onStartPractice,
   onStartExam,
 }: UserHomeProps) {
   const [editingSection, setEditingSection] = useState<HomeEditSection>(null);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [updateNotice, setUpdateNotice] = useState<UpdateCheckResult | null>(
+    () => {
+      try {
+        const msg = sessionStorage.getItem(JUST_UPDATED_MSG_KEY);
+        if (msg) {
+          sessionStorage.removeItem(JUST_UPDATED_MSG_KEY);
+          return { status: 'updated', message: msg };
+        }
+      } catch {
+        // Ignore storage restrictions
+      }
+      return null;
+    }
+  );
+  const [showPwaGuide, setShowPwaGuide] = useState(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+    };
+  }, []);
+
+  const handleRunUpdate = async () => {
+    if (isUpdating) return;
+    setIsUpdating(true);
+    setUpdateNotice(null);
+    try {
+      if (onCheckLatestUpdate) {
+        const res = await onCheckLatestUpdate();
+        setUpdateNotice(res);
+      } else {
+        window.location.reload();
+      }
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const handleTriggerNativeInstall = async () => {
+    if (!deferredInstallPrompt) return;
+    await deferredInstallPrompt.prompt();
+    try {
+      await deferredInstallPrompt.userChoice;
+    } finally {
+      setDeferredInstallPrompt(null);
+    }
+  };
   const canEdit = isAdminAuthenticated && Boolean(onSaveSiteContent);
   const showScenicBg = shouldRenderScenicBackground(siteContent);
   const frostedStyle = getFrostedCardStyle(siteContent.cardOpacity);
@@ -565,6 +643,111 @@ export function UserHome({
                 )}
               </div>
             )}
+
+            {/* 2 Utility Cards below home notice: 1. Update Latest Version  2. PWA Home Screen Guide */}
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              {/* 1. Cập nhật phiên bản mới nhất */}
+              <div
+                style={frostedStyle}
+                className="evn-orbit-card evn-orbit-blue evn-orbit-sm relative flex flex-col justify-between gap-3 rounded-2xl border p-4 shadow-xs backdrop-blur-md"
+              >
+                <span aria-hidden="true" className="evn-orbit-ring" />
+                <div className="relative flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
+                      <RefreshCw
+                        className={`h-4 w-4 ${isUpdating ? 'animate-spin' : ''}`}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-extrabold text-slate-900">
+                        {siteContent.updateSectionTitle}
+                      </h3>
+                      <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                        {siteContent.updateSectionDescription}
+                      </p>
+                    </div>
+                  </div>
+                  {canEdit && (
+                    <AdminEditButton
+                      label="Sửa"
+                      onClick={() => setEditingSection('updateCard')}
+                    />
+                  )}
+                </div>
+
+                {updateNotice && (
+                  <div
+                    className={`relative rounded-xl border px-3 py-2 text-xs font-semibold ${
+                      updateNotice.status === 'error'
+                        ? 'border-rose-200 bg-rose-50 text-rose-700'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    }`}
+                  >
+                    {updateNotice.message}
+                  </div>
+                )}
+
+                <div className="relative flex items-center justify-end">
+                  <button
+                    type="button"
+                    disabled={isUpdating}
+                    onClick={() => void handleRunUpdate()}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-blue-800 disabled:opacity-60 sm:w-auto"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${isUpdating ? 'animate-spin' : ''}`}
+                    />
+                    <span>
+                      {isUpdating
+                        ? 'Đang cập nhật...'
+                        : siteContent.updateButtonText}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 2. Hướng dẫn xuất ra màn hình thiết bị */}
+              <div
+                style={frostedStyle}
+                className="evn-orbit-card evn-orbit-amber evn-orbit-sm relative flex flex-col justify-between gap-3 rounded-2xl border p-4 shadow-xs backdrop-blur-md"
+              >
+                <span aria-hidden="true" className="evn-orbit-ring" />
+                <div className="relative flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                      <Smartphone className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-extrabold text-slate-900">
+                        {siteContent.pwaSectionTitle}
+                      </h3>
+                      <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                        {siteContent.pwaSectionDescription}
+                      </p>
+                    </div>
+                  </div>
+                  {canEdit && (
+                    <AdminEditButton
+                      label="Sửa"
+                      variant="amber"
+                      onClick={() => setEditingSection('pwaCard')}
+                    />
+                  )}
+                </div>
+
+                <div className="relative flex items-center justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setShowPwaGuide(true)}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition-all hover:brightness-105 sm:w-auto"
+                  >
+                    <Smartphone className="h-3.5 w-3.5" />
+                    <span>{siteContent.pwaButtonText}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Right Column kept clean so the bottom-right "HỌC TẬP - ĐÀO TẠO" illustration stands out clearly */}
@@ -636,6 +819,22 @@ export function UserHome({
               { key: 'homeNote', label: 'Nội dung ghi chú (để trống để ẩn)', type: 'textarea', rows: 3 },
             ],
           },
+          updateCard: {
+            title: 'Chỉnh sửa mục Cập nhật phiên bản mới nhất',
+            fields: [
+              { key: 'updateSectionTitle', label: 'Tiêu đề mục', type: 'text' },
+              { key: 'updateSectionDescription', label: 'Mô tả ngắn', type: 'textarea', rows: 2 },
+              { key: 'updateButtonText', label: 'Chữ trên nút', type: 'text' },
+            ],
+          },
+          pwaCard: {
+            title: 'Chỉnh sửa mục Hướng dẫn xuất ra màn hình',
+            fields: [
+              { key: 'pwaSectionTitle', label: 'Tiêu đề mục', type: 'text' },
+              { key: 'pwaSectionDescription', label: 'Mô tả ngắn', type: 'textarea', rows: 2 },
+              { key: 'pwaButtonText', label: 'Chữ trên nút', type: 'text' },
+            ],
+          },
         };
         const cfg = map[editingSection];
         return (
@@ -648,6 +847,17 @@ export function UserHome({
           />
         );
       })()}
+
+      {showPwaGuide && (
+        <PwaInstallGuideModal
+          siteContent={siteContent}
+          isAdminAuthenticated={isAdminAuthenticated}
+          deferredInstallPrompt={deferredInstallPrompt}
+          onTriggerNativeInstall={handleTriggerNativeInstall}
+          onSaveSiteContent={onSaveSiteContent}
+          onClose={() => setShowPwaGuide(false)}
+        />
+      )}
     </div>
   );
 }

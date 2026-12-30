@@ -14,7 +14,7 @@ import type { CategoryDeleteMode } from './components/admin/CategoryTagManager';
 import type { FileDeleteMode } from './components/admin/UploadedFilesManager';
 import { ExamFlow } from './components/user/ExamFlow';
 import { PracticeView } from './components/user/PracticeView';
-import { UserHome } from './components/user/UserHome';
+import { UserHome, type UpdateCheckResult } from './components/user/UserHome';
 import type {
   ExamConfig,
   Question,
@@ -294,6 +294,86 @@ export function App() {
     },
     [applyCloudSnapshot, pushSectionsToCloud]
   );
+
+  const handleCheckLatestUpdate = useCallback(async (): Promise<UpdateCheckResult> => {
+    try {
+      if (typeof window !== 'undefined' && 'caches' in window) {
+        const cacheKeys = await window.caches.keys();
+        await Promise.all(cacheKeys.map((k) => window.caches.delete(k)));
+      }
+      if (
+        typeof navigator !== 'undefined' &&
+        'serviceWorker' in navigator
+      ) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        await reg?.update();
+      }
+    } catch {
+      // Ignore cache/SW errors
+    }
+
+    let syncedQuestionCount = latestDataRef.current.questions.length;
+    let cloudUpdated = false;
+
+    const cloud = await fetchCloudState();
+    if (cloud.available) {
+      cloudInitializedRef.current = cloud.initialized;
+      if (cloud.initialized) {
+        const dirty = getLocalDirtySections();
+        if (!isAdminAuthRef.current || dirty.length === 0) {
+          applyCloudSnapshot(cloud);
+          cloudUpdated = true;
+          if (Array.isArray(cloud.questions)) {
+            syncedQuestionCount = cloud.questions.length;
+          }
+        }
+        setCloudSync({
+          available: true,
+          status: 'synced',
+          updatedAt: cloud.updatedAt,
+        });
+      }
+    }
+
+    try {
+      const htmlRes = await fetch(`/?_v=${Date.now()}`, { cache: 'no-store' });
+      const contentType = htmlRes.headers.get('content-type') || '';
+      if (htmlRes.ok && contentType.includes('text/html')) {
+        const htmlText = await htmlRes.text();
+        const remoteMatch = htmlText.match(
+          /<script[^>]+type="module"[^>]+src="([^"]+)"/i
+        );
+        const currentSrc = document
+          .querySelector('script[type="module"][src*="/assets/"]')
+          ?.getAttribute('src');
+        const remoteSrc = remoteMatch?.[1];
+        if (remoteSrc && currentSrc && remoteSrc !== currentSrc) {
+          try {
+            sessionStorage.setItem(
+              'evn_just_updated_msg_v1',
+              `Đã tải phiên bản mới nhất từ máy chủ (${syncedQuestionCount} câu hỏi).`
+            );
+          } catch {
+            // Ignore sessionStorage errors
+          }
+          window.location.reload();
+          return {
+            status: 'reloading',
+            message: 'Đang tải phiên bản giao diện mới nhất...',
+          };
+        }
+      }
+    } catch {
+      // Ignore HTML bundle probe failures when offline
+    }
+
+    return {
+      status: 'updated',
+      message: cloudUpdated
+        ? `Đã cập nhật dữ liệu & phiên bản mới nhất (${syncedQuestionCount} câu hỏi).`
+        : `Ứng dụng đang ở phiên bản mới nhất (${syncedQuestionCount} câu hỏi).`,
+    };
+  }, [applyCloudSnapshot]);
 
   // Hydrate oversized datasets (e.g. 5,000-10,000+ questions) from IndexedDB, then sync cloud state
   useEffect(() => {
@@ -1230,6 +1310,7 @@ export function App() {
               siteContent={siteContent}
               isAdminAuthenticated={isAdminAuth}
               onSaveSiteContent={handleSaveSiteContent}
+              onCheckLatestUpdate={handleCheckLatestUpdate}
               onStartStudy={() => setUserMode('study')}
               onStartPractice={() => setUserMode('practice')}
               onStartExam={() => setUserMode('exam')}

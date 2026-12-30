@@ -414,6 +414,18 @@ export function mergeSiteContent(partial: Partial<SiteContentConfig>): SiteConte
       partial.enablePracticeMode ?? DEFAULT_SITE_CONTENT.enablePracticeMode,
     enableExamMode:
       partial.enableExamMode ?? DEFAULT_SITE_CONTENT.enableExamMode,
+    pwaIosGuide: {
+      ...DEFAULT_SITE_CONTENT.pwaIosGuide,
+      ...(partial.pwaIosGuide ?? {}),
+    },
+    pwaAndroidGuide: {
+      ...DEFAULT_SITE_CONTENT.pwaAndroidGuide,
+      ...(partial.pwaAndroidGuide ?? {}),
+    },
+    pwaDesktopGuide: {
+      ...DEFAULT_SITE_CONTENT.pwaDesktopGuide,
+      ...(partial.pwaDesktopGuide ?? {}),
+    },
     customBlocks: Array.isArray(partial.customBlocks)
       ? partial.customBlocks
       : DEFAULT_SITE_CONTENT.customBlocks,
