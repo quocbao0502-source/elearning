@@ -737,7 +737,7 @@ export function PracticeView({
       {selectedTeamScope === null ? (
         <div
           style={frostedStyle}
-          className="evn-orbit-card evn-orbit-blue relative mt-6 rounded-3xl border bg-white/95 p-6 text-center shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md sm:p-10"
+          className="evn-orbit-card evn-orbit-blue relative mt-6 rounded-3xl border bg-white/95 p-5 text-center shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md sm:p-8"
         >
           <span aria-hidden="true" className="evn-orbit-ring" />
           {canEditSite && (
@@ -749,7 +749,7 @@ export function PracticeView({
               />
             </div>
           )}
-          <h2 className="text-lg font-extrabold text-slate-900 sm:text-xl">
+          <h2 className="text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
             {siteContent.teamScopePromptTitle ||
               'Chọn đội công tác để hiển thị câu hỏi'}
           </h2>
@@ -759,36 +759,40 @@ export function PracticeView({
             </p>
           )}
 
-          <div className="mt-6 grid gap-3.5 sm:mx-auto sm:max-w-2xl sm:grid-cols-2">
+          <div className="mt-5 grid gap-3 sm:mx-auto sm:max-w-2xl sm:grid-cols-2">
             <button
               type="button"
               onClick={() => handleSelectTeamScope('hotline')}
-              className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-sky-400 bg-gradient-to-br from-sky-500 to-sky-600 px-5 py-4 text-white shadow-md shadow-sky-500/25 transition-all hover:-translate-y-0.5 hover:from-sky-600 hover:to-sky-700"
+              className="group flex items-center justify-between gap-2.5 rounded-2xl border border-sky-400/90 bg-gradient-to-r from-sky-500 via-sky-500 to-blue-600 px-4 py-3.5 text-left text-white shadow-md shadow-sky-500/25 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-sky-500/35"
             >
-              <div className="flex items-center gap-2 text-base font-extrabold">
-                <Zap className="h-5 w-5" />
-                <span>{siteContent.teamHotlineLabel || 'Đội Hotline'}</span>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white ring-1 ring-white/25 transition-transform duration-200 group-hover:scale-105">
+                  <Zap className="h-4.5 w-4.5" />
+                </span>
+                <span className="text-sm font-extrabold tracking-tight sm:text-[15px]">
+                  {siteContent.teamHotlineLabel || 'Đội Hotline'}
+                </span>
               </div>
-              <span className="text-xs font-medium text-sky-100">
-                {siteContent.teamHotlineDescription ||
-                  'Bao gồm cả 3 file trong ngân hàng'}{' '}
-                ({questions.length} câu hỏi)
+              <span className="shrink-0 rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-bold text-white ring-1 ring-white/25">
+                {questions.length} câu
               </span>
             </button>
 
             <button
               type="button"
               onClick={() => handleSelectTeamScope('xl_qlvh')}
-              className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-slate-200 bg-white px-5 py-4 text-slate-800 shadow-xs transition-all hover:-translate-y-0.5 hover:border-indigo-400 hover:bg-indigo-50/50"
+              className="group flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/90 bg-gradient-to-r from-white to-slate-50 px-4 py-3.5 text-left text-slate-900 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-400 hover:shadow-md hover:shadow-indigo-500/15"
             >
-              <div className="flex items-center gap-2 text-base font-extrabold text-slate-900">
-                <Users className="h-5 w-5 text-indigo-600" />
-                <span>{siteContent.teamXlQlvhLabel || 'Đội XLĐ/ Đội QLVH'}</span>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600 transition-transform duration-200 group-hover:scale-105">
+                  <Users className="h-4.5 w-4.5" />
+                </span>
+                <span className="text-sm font-extrabold tracking-tight text-slate-900 sm:text-[15px]">
+                  {siteContent.teamXlQlvhLabel || 'Đội XLĐ/ Đội QLVH'}
+                </span>
               </div>
-              <span className="text-xs font-medium text-slate-500">
-                {siteContent.teamXlQlvhDescription ||
-                  'Không bao gồm câu hỏi Hotline'}{' '}
-                ({nonHotlineQuestions.length} câu hỏi)
+              <span className="shrink-0 rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700">
+                {nonHotlineQuestions.length} câu
               </span>
             </button>
           </div>
