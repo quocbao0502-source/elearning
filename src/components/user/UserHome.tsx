@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -14,13 +15,22 @@ import type { SiteContentConfig } from '../../types/quiz';
 import { shouldRenderScenicBackground } from '../../utils/backgroundScene';
 import { getFrostedCardStyle } from '../../utils/theme';
 import { AnimatedEvnEmblem } from '../AnimatedEvnEmblem';
+import {
+  AdminEditButton,
+  AdminSiteContentModal,
+  type SiteContentFieldSpec,
+} from '../admin/AdminQuickEdit';
 import { CustomBlocksRenderer } from './CustomBlocksRenderer';
+
+type HomeEditSection = 'hero' | 'study' | 'practice' | 'exam' | 'note' | null;
 
 interface UserHomeProps {
   totalQuestions: number;
   activeExamCount: number;
   categoryCount: number;
   siteContent: SiteContentConfig;
+  isAdminAuthenticated?: boolean;
+  onSaveSiteContent?: (content: SiteContentConfig) => boolean | void;
   onStartStudy: () => void;
   onStartPractice: () => void;
   onStartExam: () => void;
@@ -31,10 +41,14 @@ export function UserHome({
   activeExamCount,
   categoryCount,
   siteContent,
+  isAdminAuthenticated = false,
+  onSaveSiteContent,
   onStartStudy,
   onStartPractice,
   onStartExam,
 }: UserHomeProps) {
+  const [editingSection, setEditingSection] = useState<HomeEditSection>(null);
+  const canEdit = isAdminAuthenticated && Boolean(onSaveSiteContent);
   const showScenicBg = shouldRenderScenicBackground(siteContent);
   const frostedStyle = getFrostedCardStyle(siteContent.cardOpacity);
   const emblemSrc = siteContent.coverImageUrl || '/images/evn-cover-emblem.jpg';
@@ -82,12 +96,21 @@ export function UserHome({
 
                 <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex-1">
-                    {siteContent.homeBadge && (
-                      <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-3 py-1 text-xs font-bold tracking-wide text-amber-200 backdrop-blur-xs">
-                        <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                        <span>{siteContent.homeBadge}</span>
-                      </div>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {siteContent.homeBadge && (
+                        <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-3 py-1 text-xs font-bold tracking-wide text-amber-200 backdrop-blur-xs">
+                          <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                          <span>{siteContent.homeBadge}</span>
+                        </div>
+                      )}
+                      {canEdit && (
+                        <AdminEditButton
+                          label="Sửa Hero"
+                          variant="dark"
+                          onClick={() => setEditingSection('hero')}
+                        />
+                      )}
+                    </div>
 
                     {siteContent.homeTitle && (
                       <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
@@ -172,11 +195,19 @@ export function UserHome({
                     <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-md shadow-emerald-600/25 transition-transform duration-200 group-hover:scale-105">
                       <BookOpenCheck className="h-5 w-5" />
                     </div>
-                    {siteContent.studyBadge && (
-                      <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
-                        {siteContent.studyBadge}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {siteContent.studyBadge && (
+                        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                          {siteContent.studyBadge}
+                        </span>
+                      )}
+                      {canEdit && (
+                        <AdminEditButton
+                          label="Sửa"
+                          onClick={() => setEditingSection('study')}
+                        />
+                      )}
+                    </div>
                   </div>
 
                   {siteContent.studyImageUrl && (
@@ -249,11 +280,19 @@ export function UserHome({
                     <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-md shadow-blue-600/25 transition-transform duration-200 group-hover:scale-105">
                       <BookOpen className="h-6 w-6" />
                     </div>
-                    {siteContent.practiceBadge && (
-                      <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700">
-                        {siteContent.practiceBadge}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {siteContent.practiceBadge && (
+                        <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700">
+                          {siteContent.practiceBadge}
+                        </span>
+                      )}
+                      {canEdit && (
+                        <AdminEditButton
+                          label="Sửa"
+                          onClick={() => setEditingSection('practice')}
+                        />
+                      )}
+                    </div>
                   </div>
 
                   {siteContent.practiceImageUrl && (
@@ -326,11 +365,20 @@ export function UserHome({
                     <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md shadow-amber-500/25 transition-transform duration-200 group-hover:scale-105">
                       <ClipboardCheck className="h-6 w-6" />
                     </div>
-                    {siteContent.examBadge && (
-                      <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">
-                        {siteContent.examBadge}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {siteContent.examBadge && (
+                        <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">
+                          {siteContent.examBadge}
+                        </span>
+                      )}
+                      {canEdit && (
+                        <AdminEditButton
+                          label="Sửa"
+                          variant="amber"
+                          onClick={() => setEditingSection('exam')}
+                        />
+                      )}
+                    </div>
                   </div>
 
                   {siteContent.examImageUrl && (
@@ -376,14 +424,25 @@ export function UserHome({
               </div>
             </div>
 
-            {siteContent.homeNote && (
+            {(siteContent.homeNote || canEdit) && (
               <div
                 style={frostedStyle}
-                className="evn-orbit-card evn-orbit-blue evn-orbit-sm flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm leading-relaxed text-slate-700 shadow-xs backdrop-blur-md"
+                className="evn-orbit-card evn-orbit-blue evn-orbit-sm flex flex-wrap items-start justify-between gap-2.5 rounded-2xl border px-4 py-3 text-sm leading-relaxed text-slate-700 shadow-xs backdrop-blur-md"
               >
                 <span aria-hidden="true" className="evn-orbit-ring" />
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
-                <div className="whitespace-pre-line">{siteContent.homeNote}</div>
+                <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+                  <div className="whitespace-pre-line">
+                    {siteContent.homeNote ||
+                      'Chưa có ghi chú Trang chủ (chỉ Quản trị viên nhìn thấy dòng gợi ý này).'}
+                  </div>
+                </div>
+                {canEdit && (
+                  <AdminEditButton
+                    label={siteContent.homeNote ? 'Sửa ghi chú' : 'Thêm ghi chú'}
+                    onClick={() => setEditingSection('note')}
+                  />
+                )}
               </div>
             )}
           </div>
@@ -398,6 +457,74 @@ export function UserHome({
           className="mt-8"
         />
       </div>
+
+      {editingSection && onSaveSiteContent && (() => {
+        const map: Record<
+          Exclude<HomeEditSection, null>,
+          { title: string; fields: SiteContentFieldSpec[] }
+        > = {
+          hero: {
+            title: 'Chỉnh sửa Hero Banner Trang chủ',
+            fields: [
+              { key: 'homeBadge', label: 'Nhãn trên tiêu đề', type: 'text' },
+              { key: 'homeTitle', label: 'Tiêu đề chính Trang chủ', type: 'text' },
+              { key: 'homeDescription', label: 'Mô tả ngắn', type: 'textarea', rows: 3 },
+              { key: 'homeHeroImageUrl', label: 'Link ảnh riêng thay thế biểu trưng (tùy chọn)', type: 'text' },
+              { key: 'homeHeroImageHeight', label: 'Chiều cao ảnh tối đa (px)', type: 'number', min: 80, max: 360 },
+              { key: 'homeNote', label: 'Ghi chú Trang chủ (tùy chọn)', type: 'textarea', rows: 2 },
+            ],
+          },
+          study: {
+            title: 'Chỉnh sửa Thẻ chế độ Học',
+            fields: [
+              { key: 'studyBadge', label: 'Nhãn thẻ', type: 'text' },
+              { key: 'studyTitle', label: 'Tiêu đề thẻ', type: 'text' },
+              { key: 'studyDescription', label: 'Mô tả thẻ', type: 'textarea', rows: 2 },
+              { key: 'studyBullets', label: 'Danh sách gạch đầu dòng (mỗi dòng 1 ý)', type: 'lines', rows: 4 },
+              { key: 'studyButtonText', label: 'Chữ trên nút', type: 'text' },
+              { key: 'studyImageUrl', label: 'Link ảnh minh họa (tùy chọn)', type: 'text' },
+            ],
+          },
+          practice: {
+            title: 'Chỉnh sửa Thẻ chế độ Ôn tập',
+            fields: [
+              { key: 'practiceBadge', label: 'Nhãn thẻ', type: 'text' },
+              { key: 'practiceTitle', label: 'Tiêu đề thẻ', type: 'text' },
+              { key: 'practiceDescription', label: 'Mô tả thẻ', type: 'textarea', rows: 2 },
+              { key: 'practiceBullets', label: 'Danh sách gạch đầu dòng (mỗi dòng 1 ý)', type: 'lines', rows: 4 },
+              { key: 'practiceButtonText', label: 'Chữ trên nút', type: 'text' },
+              { key: 'practiceImageUrl', label: 'Link ảnh minh họa (tùy chọn)', type: 'text' },
+            ],
+          },
+          exam: {
+            title: 'Chỉnh sửa Thẻ chế độ Thi thử',
+            fields: [
+              { key: 'examBadge', label: 'Nhãn thẻ', type: 'text' },
+              { key: 'examTitle', label: 'Tiêu đề thẻ', type: 'text' },
+              { key: 'examDescription', label: 'Mô tả thẻ', type: 'textarea', rows: 2 },
+              { key: 'examBullets', label: 'Danh sách gạch đầu dòng (mỗi dòng 1 ý)', type: 'lines', rows: 4 },
+              { key: 'examButtonText', label: 'Chữ trên nút', type: 'text' },
+              { key: 'examImageUrl', label: 'Link ảnh minh họa (tùy chọn)', type: 'text' },
+            ],
+          },
+          note: {
+            title: 'Chỉnh sửa Ghi chú Trang chủ',
+            fields: [
+              { key: 'homeNote', label: 'Nội dung ghi chú (để trống để ẩn)', type: 'textarea', rows: 3 },
+            ],
+          },
+        };
+        const cfg = map[editingSection];
+        return (
+          <AdminSiteContentModal
+            title={cfg.title}
+            siteContent={siteContent}
+            fields={cfg.fields}
+            onSave={onSaveSiteContent}
+            onClose={() => setEditingSection(null)}
+          />
+        );
+      })()}
     </div>
   );
 }

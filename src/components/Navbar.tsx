@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { BookOpenCheck, Home, ShieldCheck } from 'lucide-react';
 import type { SiteContentConfig } from '../types/quiz';
 import { getAccentPalette } from '../utils/theme';
+import { AdminEditButton, AdminSiteContentModal } from './admin/AdminQuickEdit';
 
 export type AppSection = 'cover' | 'user' | 'admin';
 export type UserViewMode = 'home' | 'study' | 'practice' | 'exam';
@@ -14,17 +16,22 @@ interface NavbarProps {
   onNavigateCover: () => void;
   onNavigateUserHome: () => void;
   onNavigateAdmin: () => void;
+  onSaveSiteContent?: (content: SiteContentConfig) => boolean | void;
 }
 
 export function Navbar({
   section,
   userMode,
   isExamRunning,
+  isAdminAuthenticated,
   siteContent,
   onNavigateCover,
   onNavigateUserHome,
   onNavigateAdmin,
+  onSaveSiteContent,
 }: NavbarProps) {
+  const [isEditingNavbar, setIsEditingNavbar] = useState(false);
+  const canEdit = isAdminAuthenticated && Boolean(onSaveSiteContent) && !isExamRunning;
   const palette = getAccentPalette(siteContent.accentTheme);
 
   return (
@@ -115,19 +122,55 @@ export function Navbar({
             )}
           </button>
 
-          {section === 'admin' && (
+          {(section === 'admin' || isAdminAuthenticated) && (
             <button
               type="button"
               disabled={isExamRunning}
               onClick={onNavigateAdmin}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 sm:py-2 sm:text-sm"
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 sm:py-2 sm:text-sm ${
+                section === 'admin'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'border border-slate-200 bg-white/90 text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'
+              }`}
             >
               <ShieldCheck className="h-4 w-4 shrink-0" />
               <span>{siteContent.navAdminLabel}</span>
+              {isAdminAuthenticated && section !== 'admin' && (
+                <span className="h-2 w-2 rounded-full bg-emerald-500" title="Đã đăng nhập Quản trị" />
+              )}
             </button>
+          )}
+          {canEdit && (
+            <AdminEditButton
+              label="Sửa menu"
+              title="Sửa tên thương hiệu và nhãn thanh điều hướng"
+              onClick={() => setIsEditingNavbar(true)}
+            />
           )}
         </nav>
       </div>
+
+      {isEditingNavbar && onSaveSiteContent && (
+        <AdminSiteContentModal
+          title="Chỉnh sửa Thanh điều hướng & Thương hiệu"
+          siteContent={siteContent}
+          fields={[
+            { key: 'brandName', label: 'Tên thương hiệu', type: 'text' },
+            { key: 'brandBadge', label: 'Nhãn nhỏ (VD: MVP)', type: 'text' },
+            { key: 'brandSubtitle', label: 'Phụ đề dưới thương hiệu', type: 'text' },
+            {
+              key: 'brandLogoUrl',
+              label: 'Link / Data URL Logo riêng (trống = mặc định)',
+              type: 'text',
+            },
+            { key: 'navCoverLabel', label: 'Nhãn nút Trang bìa', type: 'text' },
+            { key: 'navUserLabel', label: 'Nhãn nút Người học', type: 'text' },
+            { key: 'navAdminLabel', label: 'Nhãn nút Quản trị', type: 'text' },
+          ]}
+          onSave={onSaveSiteContent}
+          onClose={() => setIsEditingNavbar(false)}
+        />
+      )}
     </header>
   );
 }

@@ -193,7 +193,7 @@ export function AdminDashboard({
         </>
       )}
 
-      <div className="relative z-10 mx-auto max-w-6xl px-4 pt-6 pb-20 sm:px-6 sm:pt-8 sm:pb-24">
+      <div className="relative mx-auto max-w-6xl px-4 pt-6 pb-20 sm:px-6 sm:pt-8 sm:pb-24">
         {/* Admin Header Banner */}
         <div className="evn-orbit-card evn-orbit-spectrum relative flex flex-wrap items-center justify-between gap-4 rounded-3xl border bg-gradient-to-r from-slate-900 via-[#0F254A] to-slate-900 px-4 py-4 text-white shadow-lg sm:px-6 sm:py-5">
           <span aria-hidden="true" className="evn-orbit-ring" />

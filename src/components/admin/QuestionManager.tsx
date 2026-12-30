@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Check,
   CheckSquare,
@@ -1248,10 +1249,17 @@ export function QuestionManager({
       )}
 
       {/* Add / Edit Question Modal */}
-      {isFormOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4 backdrop-blur-xs">
-          <div className="my-8 w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+      {isFormOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-xs sm:p-6"
+            onClick={() => setIsFormOpen(false)}
+          >
+            <div
+              className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-white px-5 py-4 sm:px-6">
               <h3 className="text-lg font-bold text-slate-900">
                 {formState.id ? 'Chỉnh sửa câu hỏi' : 'Thêm câu hỏi mới'}
               </h3>
@@ -1264,7 +1272,11 @@ export function QuestionManager({
               </button>
             </div>
 
-            <form onSubmit={handleFormSubmit} className="mt-5 space-y-4">
+            <form
+              onSubmit={handleFormSubmit}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 sm:px-6">
               <div>
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
                   Nội dung câu hỏi *
@@ -1448,8 +1460,9 @@ export function QuestionManager({
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
                 />
               </div>
+              </div>
 
-              <div className="flex justify-end gap-2.5 border-t border-slate-100 pt-4">
+              <div className="flex shrink-0 justify-end gap-2.5 border-t border-slate-100 bg-slate-50/90 px-5 py-3.5 sm:px-6">
                 <button
                   type="button"
                   onClick={() => setIsFormOpen(false)}
@@ -1466,7 +1479,8 @@ export function QuestionManager({
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Bulk Import Excel/CSV Modal */}

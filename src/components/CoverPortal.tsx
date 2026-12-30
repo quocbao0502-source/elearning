@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   ArrowRight,
   BookOpenCheck,
@@ -6,12 +7,26 @@ import {
 } from 'lucide-react';
 import type { SiteContentConfig } from '../types/quiz';
 import { AnimatedEvnEmblem } from './AnimatedEvnEmblem';
+import {
+  AdminEditButton,
+  AdminSiteContentModal,
+  type SiteContentFieldSpec,
+} from './admin/AdminQuickEdit';
+
+type CoverEditSection =
+  | 'header'
+  | 'hero'
+  | 'learnerCard'
+  | 'adminCard'
+  | 'footer'
+  | null;
 
 interface CoverPortalProps {
   isAdminAuthenticated: boolean;
   siteContent: SiteContentConfig;
   onEnterLearner: () => void;
   onEnterAdmin: () => void;
+  onSaveSiteContent?: (content: SiteContentConfig) => boolean | void;
 }
 
 function renderSplitCoverTitle(title: string) {
@@ -34,10 +49,76 @@ export function CoverPortal({
   siteContent,
   onEnterLearner,
   onEnterAdmin,
+  onSaveSiteContent,
 }: CoverPortalProps) {
+  const [editingSection, setEditingSection] = useState<CoverEditSection>(null);
+  const canEdit = isAdminAuthenticated && Boolean(onSaveSiteContent);
   const coverImage =
     siteContent.coverImageUrl || '/images/evn-cover-emblem.jpg';
   const isDefaultEmblem = coverImage === '/images/evn-cover-emblem.jpg';
+
+  const modalConfig: { title: string; fields: SiteContentFieldSpec[] } | null =
+    editingSection === 'header'
+      ? {
+          title: 'Sửa Header Trang bìa & Thương hiệu',
+          fields: [
+            { key: 'brandName', label: 'Tên ứng dụng / Thương hiệu', type: 'text' },
+            { key: 'brandBadge', label: 'Nhãn nhỏ (VD: MVP)', type: 'text' },
+            { key: 'brandSubtitle', label: 'Phụ đề dưới thương hiệu', type: 'text' },
+            {
+              key: 'brandLogoUrl',
+              label: 'Link / Data URL Logo riêng (để trống dùng logo EVN mặc định)',
+              type: 'text',
+            },
+            {
+              key: 'coverHeaderCredit',
+              label: 'Dòng giới thiệu góc phải Header',
+              type: 'text',
+            },
+          ],
+        }
+      : editingSection === 'hero'
+        ? {
+            title: 'Sửa Nội dung & Biểu trưng Trang bìa',
+            fields: [
+              { key: 'coverBadge', label: 'Nhãn trên tiêu đề', type: 'text' },
+              { key: 'coverTitle', label: 'Tiêu đề lớn Trang bìa', type: 'text' },
+              { key: 'coverSubtitle', label: 'Mô tả ngắn Trang bìa', type: 'textarea', rows: 2 },
+              {
+                key: 'coverImageUrl',
+                label: 'Đường dẫn ảnh Biểu trưng Trang bìa',
+                type: 'text',
+              },
+              { key: 'coverPromptText', label: 'Dòng nhắc chọn vai trò', type: 'text' },
+              { key: 'coverNote', label: 'Ghi chú cuối Trang bìa (tùy chọn)', type: 'textarea', rows: 2 },
+            ],
+          }
+        : editingSection === 'learnerCard'
+          ? {
+              title: 'Sửa Thẻ cổng Người học',
+              fields: [
+                { key: 'navUserLabel', label: 'Tên nút / thẻ Người học', type: 'text' },
+                { key: 'coverLearnerBadge', label: 'Nhãn góc phải thẻ', type: 'text' },
+                { key: 'coverLearnerDescription', label: 'Mô tả cổng Người học', type: 'textarea', rows: 3 },
+              ],
+            }
+          : editingSection === 'adminCard'
+            ? {
+                title: 'Sửa Thẻ cổng Quản trị',
+                fields: [
+                  { key: 'navAdminLabel', label: 'Tên nút / thẻ Quản trị', type: 'text' },
+                  { key: 'coverAdminBadge', label: 'Nhãn góc phải thẻ', type: 'text' },
+                  { key: 'coverAdminDescription', label: 'Mô tả cổng Quản trị', type: 'textarea', rows: 3 },
+                ],
+              }
+            : editingSection === 'footer'
+              ? {
+                  title: 'Sửa Chân trang (Footer)',
+                  fields: [
+                    { key: 'footerText', label: 'Nội dung Footer', type: 'text' },
+                  ],
+                }
+              : null;
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#061226] text-white selection:bg-amber-400 selection:text-slate-950">
@@ -88,12 +169,21 @@ export function CoverPortal({
             </div>
           </div>
 
-          {siteContent.coverHeaderCredit && (
-            <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-amber-300/35 bg-white/8 px-3 py-1 text-[11px] font-semibold text-amber-100 shadow-2xs backdrop-blur-xs sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-xs">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-              <span className="truncate">{siteContent.coverHeaderCredit}</span>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {siteContent.coverHeaderCredit && (
+              <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-amber-300/35 bg-white/8 px-3 py-1 text-[11px] font-semibold text-amber-100 shadow-2xs backdrop-blur-xs sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-xs">
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                <span className="truncate">{siteContent.coverHeaderCredit}</span>
+              </div>
+            )}
+            {canEdit && (
+              <AdminEditButton
+                label="Sửa Header"
+                variant="dark"
+                onClick={() => setEditingSection('header')}
+              />
+            )}
+          </div>
         </div>
       </header>
 
@@ -112,12 +202,21 @@ export function CoverPortal({
 
           {/* Right Column: Headline & Role Selection */}
           <div className="lg:col-span-7">
-            {siteContent.coverBadge && (
-              <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-400/12 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-200 shadow-xs">
-                <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                <span>{siteContent.coverBadge}</span>
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {siteContent.coverBadge && (
+                <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-400/12 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-200 shadow-xs">
+                  <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                  <span>{siteContent.coverBadge}</span>
+                </div>
+              )}
+              {canEdit && (
+                <AdminEditButton
+                  label="Sửa nội dung Trang bìa"
+                  variant="dark"
+                  onClick={() => setEditingSection('hero')}
+                />
+              )}
+            </div>
 
             <h1 className="mt-3.5 text-2xl font-extrabold tracking-tight leading-[1.15] sm:mt-4 sm:text-4xl lg:text-5xl">
               {renderSplitCoverTitle(
@@ -140,10 +239,17 @@ export function CoverPortal({
             {/* Dual Role Selection Cards */}
             <div className="mt-3.5 grid gap-3.5 sm:mt-4 sm:grid-cols-2 sm:gap-4">
               {/* Option 1: Người học */}
-              <button
-                type="button"
+              <div
+                role="button"
+                tabIndex={0}
                 onClick={onEnterLearner}
-                className="evn-orbit-card evn-orbit-blue group relative flex flex-col justify-between rounded-2xl border bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-4 text-left shadow-xl shadow-blue-950/50 transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl hover:shadow-blue-900/60 focus:outline-none focus:ring-4 focus:ring-blue-400/40 sm:p-6"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onEnterLearner();
+                  }
+                }}
+                className="evn-orbit-card evn-orbit-blue group relative flex cursor-pointer flex-col justify-between rounded-2xl border bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-4 text-left shadow-xl shadow-blue-950/50 transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl hover:shadow-blue-900/60 focus:outline-none focus:ring-4 focus:ring-blue-400/40 sm:p-6"
               >
                 <span aria-hidden="true" className="evn-orbit-ring" />
                 <div
@@ -157,11 +263,20 @@ export function CoverPortal({
                     <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 text-amber-300 ring-1 ring-white/25 backdrop-blur-xs transition-colors group-hover:bg-amber-400 group-hover:text-slate-950">
                       <BookOpenCheck className="h-6 w-6" />
                     </div>
-                    {siteContent.coverLearnerBadge && (
-                      <span className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-blue-100">
-                        {siteContent.coverLearnerBadge}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {siteContent.coverLearnerBadge && (
+                        <span className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-blue-100">
+                          {siteContent.coverLearnerBadge}
+                        </span>
+                      )}
+                      {canEdit && (
+                        <AdminEditButton
+                          label="Sửa"
+                          variant="dark"
+                          onClick={() => setEditingSection('learnerCard')}
+                        />
+                      )}
+                    </div>
                   </div>
 
                   <h2 className="mt-5 text-2xl font-extrabold tracking-tight text-white">
@@ -179,13 +294,20 @@ export function CoverPortal({
                     <ArrowRight className="h-4 w-4" />
                   </span>
                 </div>
-              </button>
+              </div>
 
               {/* Option 2: Quản trị */}
-              <button
-                type="button"
+              <div
+                role="button"
+                tabIndex={0}
                 onClick={onEnterAdmin}
-                className="evn-orbit-card evn-orbit-amber group relative flex flex-col justify-between rounded-2xl border bg-[#0B1E3D]/90 p-4 text-left shadow-xl shadow-black/35 backdrop-blur-md transition-all duration-200 hover:-translate-y-1 hover:bg-[#0F274E] hover:shadow-2xl focus:outline-none focus:ring-4 focus:ring-amber-400/30 sm:p-6"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onEnterAdmin();
+                  }
+                }}
+                className="evn-orbit-card evn-orbit-amber group relative flex cursor-pointer flex-col justify-between rounded-2xl border bg-[#0B1E3D]/90 p-4 text-left shadow-xl shadow-black/35 backdrop-blur-md transition-all duration-200 hover:-translate-y-1 hover:bg-[#0F274E] hover:shadow-2xl focus:outline-none focus:ring-4 focus:ring-amber-400/30 sm:p-6"
               >
                 <span aria-hidden="true" className="evn-orbit-ring" />
                 <div
@@ -199,16 +321,25 @@ export function CoverPortal({
                     <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-400/15 text-amber-300 transition-colors group-hover:bg-amber-400 group-hover:text-slate-950">
                       <ShieldCheck className="h-6 w-6" />
                     </div>
-                    {isAdminAuthenticated ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-200">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                        Đã đăng nhập
-                      </span>
-                    ) : (
-                      <span className="rounded-full border border-white/15 bg-white/8 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-300">
-                        {siteContent.coverAdminBadge || 'Hệ thống & Dữ liệu'}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {isAdminAuthenticated ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-200">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                          Đã đăng nhập
+                        </span>
+                      ) : (
+                        <span className="rounded-full border border-white/15 bg-white/8 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-300">
+                          {siteContent.coverAdminBadge || 'Hệ thống & Dữ liệu'}
+                        </span>
+                      )}
+                      {canEdit && (
+                        <AdminEditButton
+                          label="Sửa"
+                          variant="dark"
+                          onClick={() => setEditingSection('adminCard')}
+                        />
+                      )}
+                    </div>
                   </div>
 
                   <h2 className="mt-5 text-2xl font-extrabold tracking-tight text-white">
@@ -226,7 +357,7 @@ export function CoverPortal({
                     <ArrowRight className="h-4 w-4" />
                   </span>
                 </div>
-              </button>
+              </div>
             </div>
 
             {siteContent.coverNote && (
@@ -240,10 +371,29 @@ export function CoverPortal({
       </main>
 
       {/* Footer Caption */}
-      {siteContent.footerText && (
-        <footer className="relative z-10 border-t border-white/10 bg-[#050E1E]/60 py-3.5 text-center text-xs text-slate-400 backdrop-blur-xs">
-          {siteContent.footerText}
+      {(siteContent.footerText || canEdit) && (
+        <footer className="relative z-10 border-t border-white/10 bg-[#050E1E]/60 px-4 py-3.5 text-center text-xs text-slate-400 backdrop-blur-xs">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-2">
+            <span>{siteContent.footerText || '(Chưa đặt nội dung Footer)'}</span>
+            {canEdit && (
+              <AdminEditButton
+                label="Sửa Footer"
+                variant="dark"
+                onClick={() => setEditingSection('footer')}
+              />
+            )}
+          </div>
         </footer>
+      )}
+
+      {modalConfig && onSaveSiteContent && (
+        <AdminSiteContentModal
+          title={modalConfig.title}
+          siteContent={siteContent}
+          fields={modalConfig.fields}
+          onSave={onSaveSiteContent}
+          onClose={() => setEditingSection(null)}
+        />
       )}
     </div>
   );

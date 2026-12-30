@@ -30,6 +30,12 @@ import { shouldRenderScenicBackground } from '../../utils/backgroundScene';
 import { getFrostedCardStyle, getQuestionFontClasses } from '../../utils/theme';
 import { CustomBlocksRenderer } from './CustomBlocksRenderer';
 import { TaxonomyFilterPanel } from './TaxonomyFilterPanel';
+import {
+  AdminEditButton,
+  AdminQuestionQuickModal,
+  AdminSiteContentModal,
+  type SiteContentFieldSpec,
+} from '../admin/AdminQuickEdit';
 
 interface PracticeViewProps {
   mode?: 'practice' | 'study';
@@ -37,6 +43,9 @@ interface PracticeViewProps {
   categories: string[];
   tags: string[];
   siteContent: SiteContentConfig;
+  isAdminAuthenticated?: boolean;
+  onSaveQuestion?: (updated: Question) => void;
+  onSaveSiteContent?: (content: SiteContentConfig) => boolean | void;
   onBackHome: () => void;
 }
 
@@ -222,8 +231,17 @@ export function PracticeView({
   categories: managedCategories,
   tags: managedTags,
   siteContent,
+  isAdminAuthenticated = false,
+  onSaveQuestion,
+  onSaveSiteContent,
   onBackHome,
 }: PracticeViewProps) {
+  const [editingContentSection, setEditingContentSection] = useState<
+    'header' | 'taxonomy' | 'bottomNote' | null
+  >(null);
+  const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
+  const canEditSite = isAdminAuthenticated && Boolean(onSaveSiteContent);
+  const canEditQuestion = isAdminAuthenticated && Boolean(onSaveQuestion);
   const isStudyMode = mode === 'study';
   const activeSearchNote = isStudyMode
     ? siteContent.studySearchNote
@@ -475,6 +493,14 @@ export function PracticeView({
                       <span className="hidden sm:inline">Làm lại</span>
                     </button>
                   )}
+
+                  {canEditSite && (
+                    <AdminEditButton
+                      label="Sửa trang"
+                      title="Sửa tiêu đề và hướng dẫn trang này"
+                      onClick={() => setEditingContentSection('header')}
+                    />
+                  )}
                 </div>
               </div>
 
@@ -610,6 +636,14 @@ export function PracticeView({
           {/* Expandable Multi-Category & Multi-Tag Filter Rows */}
           {isFilterExpanded && (
             <div className="relative z-10 border-t border-slate-200/80 bg-white/95 p-4 backdrop-blur-md sm:p-5">
+              {canEditSite && (
+                <div className="mb-3 flex items-center justify-end">
+                  <AdminEditButton
+                    label="Sửa nhãn bộ lọc"
+                    onClick={() => setEditingContentSection('taxonomy')}
+                  />
+                </div>
+              )}
               <TaxonomyFilterPanel
                 categories={categories}
                 tags={tags}
@@ -711,6 +745,12 @@ export function PracticeView({
                       Câu {safeIndex + 1} / {filteredQuestions.length}
                     </span>
                   </div>
+                  {canEditQuestion && (
+                    <AdminEditButton
+                      label="Sửa câu hỏi này"
+                      onClick={() => setEditingQuestion(currentQuestion)}
+                    />
+                  )}
                 </div>
 
                 {/* Question Text */}
@@ -1290,19 +1330,97 @@ export function PracticeView({
         </div>
       )}
 
-      {siteContent.practiceBottomNote && (
+      {(siteContent.practiceBottomNote || canEditSite) && (
         <div
           style={frostedStyle}
-          className="evn-orbit-card evn-orbit-blue evn-orbit-sm mt-6 flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs leading-relaxed text-slate-600 shadow-xs backdrop-blur-md sm:text-sm"
+          className="evn-orbit-card evn-orbit-blue evn-orbit-sm mt-6 flex flex-wrap items-start justify-between gap-2.5 rounded-2xl border px-4 py-3 text-xs leading-relaxed text-slate-600 shadow-xs backdrop-blur-md sm:text-sm"
         >
           <span aria-hidden="true" className="evn-orbit-ring" />
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
-          <div className="whitespace-pre-line">
-            {siteContent.practiceBottomNote}
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+            <div className="whitespace-pre-line">
+              {siteContent.practiceBottomNote ||
+                'Chưa có ghi chú cuối trang (chỉ Quản trị viên nhìn thấy dòng gợi ý này).'}
+            </div>
           </div>
+          {canEditSite && (
+            <AdminEditButton
+              label={
+                siteContent.practiceBottomNote
+                  ? 'Sửa ghi chú'
+                  : 'Thêm ghi chú'
+              }
+              onClick={() => setEditingContentSection('bottomNote')}
+            />
+          )}
         </div>
       )}
       </div>
+
+      {editingContentSection && onSaveSiteContent && (() => {
+        const headerFields: SiteContentFieldSpec[] = isStudyMode
+          ? [
+              { key: 'studyPageTitle', label: 'Tiêu đề trang Học', type: 'text' },
+              { key: 'studyPageSubtitle', label: 'Phụ đề trang Học', type: 'text' },
+              { key: 'studySearchNote', label: 'Hướng dẫn tìm kiếm (trang Học)', type: 'textarea', rows: 4 },
+            ]
+          : [
+              { key: 'practicePageTitle', label: 'Tiêu đề trang Ôn tập', type: 'text' },
+              { key: 'practicePageSubtitle', label: 'Phụ đề trang Ôn tập', type: 'text' },
+              { key: 'practiceSearchPlaceholder', label: 'Chữ gợi ý trong ô tìm kiếm', type: 'text' },
+              { key: 'practiceSearchNote', label: 'Hướng dẫn tìm kiếm (trang Ôn tập)', type: 'textarea', rows: 4 },
+              { key: 'practiceBottomNote', label: 'Ghi chú cuối trang', type: 'textarea', rows: 2 },
+            ];
+        const cfg =
+          editingContentSection === 'header'
+            ? {
+                title: isStudyMode
+                  ? 'Chỉnh sửa tiêu đề & hướng dẫn trang Học'
+                  : 'Chỉnh sửa tiêu đề & hướng dẫn trang Ôn tập',
+                fields: headerFields,
+              }
+            : editingContentSection === 'taxonomy'
+              ? {
+                  title: 'Chỉnh sửa nhãn Bộ lọc Đề mục & Thẻ',
+                  fields: [
+                    { key: 'categoryLabel', label: 'Tên gọi Nhóm kiến thức', type: 'text' },
+                    { key: 'categoryAllLabel', label: 'Nhãn "Tất cả nhóm"', type: 'text' },
+                    { key: 'tagLabel', label: 'Tên gọi Thẻ phân loại', type: 'text' },
+                    { key: 'tagAllLabel', label: 'Nhãn "Tất cả thẻ"', type: 'text' },
+                  ] satisfies SiteContentFieldSpec[],
+                }
+              : {
+                  title: 'Chỉnh sửa Ghi chú cuối trang Ôn tập',
+                  fields: [
+                    {
+                      key: 'practiceBottomNote',
+                      label: 'Nội dung ghi chú (để trống để ẩn)',
+                      type: 'textarea',
+                      rows: 3,
+                    },
+                  ] satisfies SiteContentFieldSpec[],
+                };
+        return (
+          <AdminSiteContentModal
+            title={cfg.title}
+            siteContent={siteContent}
+            fields={cfg.fields}
+            onSave={onSaveSiteContent}
+            onClose={() => setEditingContentSection(null)}
+          />
+        );
+      })()}
+
+      {editingQuestion && onSaveQuestion && (
+        <AdminQuestionQuickModal
+          question={editingQuestion}
+          categories={categories}
+          tags={tags}
+          siteContent={siteContent}
+          onSaveQuestion={onSaveQuestion}
+          onClose={() => setEditingQuestion(null)}
+        />
+      )}
     </div>
   );
 }

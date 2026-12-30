@@ -48,6 +48,13 @@ import { shouldRenderScenicBackground } from '../../utils/backgroundScene';
 import { getFrostedCardStyle, getQuestionFontClasses } from '../../utils/theme';
 import { CustomBlocksRenderer } from './CustomBlocksRenderer';
 import { TaxonomyFilterPanel } from './TaxonomyFilterPanel';
+import {
+  AdminEditButton,
+  AdminExamQuickModal,
+  AdminQuestionQuickModal,
+  AdminSiteContentModal,
+  type SiteContentFieldSpec,
+} from '../admin/AdminQuickEdit';
 
 interface ExamFlowProps {
   questions: Question[];
@@ -55,6 +62,10 @@ interface ExamFlowProps {
   categories: string[];
   tags: string[];
   siteContent: SiteContentConfig;
+  isAdminAuthenticated?: boolean;
+  onSaveConfig?: (updated: ExamConfig) => void;
+  onSaveQuestion?: (updated: Question) => void;
+  onSaveSiteContent?: (content: SiteContentConfig) => boolean | void;
   onBackHome: () => void;
   onExamRunningChange: (running: boolean) => void;
 }
@@ -125,9 +136,27 @@ export function ExamFlow({
   categories: managedCategories,
   tags: managedTags,
   siteContent,
+  isAdminAuthenticated = false,
+  onSaveConfig,
+  onSaveQuestion,
+  onSaveSiteContent,
   onBackHome,
   onExamRunningChange,
 }: ExamFlowProps) {
+  const [editingExamModal, setEditingExamModal] = useState<{
+    config: ExamConfig;
+    trackId?: string;
+  } | null>(null);
+  const [editingQuestionModal, setEditingQuestionModal] =
+    useState<Question | null>(null);
+  const [editingSiteSection, setEditingSiteSection] = useState<
+    'select' | 'preview' | 'active' | 'result' | null
+  >(null);
+
+  const canEditSite = isAdminAuthenticated && Boolean(onSaveSiteContent);
+  const canEditConfig = isAdminAuthenticated && Boolean(onSaveConfig);
+  const canEditQuestion = isAdminAuthenticated && Boolean(onSaveQuestion);
+
   const activeConfigs = useMemo(
     () => examConfigs.filter((c) => c.isActive),
     [examConfigs]
@@ -189,6 +218,132 @@ export function ExamFlow({
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all');
 
   const submittedRef = useRef<boolean>(false);
+
+  const handleQuickSaveConfig = (updated: ExamConfig) => {
+    onSaveConfig?.(updated);
+    if (parentConfigForTrack?.id === updated.id) {
+      setParentConfigForTrack(updated);
+      if (selectedConfig && editingExamModal?.trackId) {
+        const refreshedTrack = updated.tracks?.find(
+          (t) => t.id === editingExamModal.trackId
+        );
+        if (refreshedTrack) {
+          setSelectedConfig(mergeExamConfigWithTrack(updated, refreshedTrack));
+        }
+      }
+    }
+    if (selectedConfig?.id === updated.id) {
+      setSelectedConfig(updated);
+    }
+  };
+
+  const handleQuickSaveQuestion = (updated: Question) => {
+    onSaveQuestion?.(updated);
+    setExamQuestions((prev) =>
+      prev.map((item) =>
+        item.originalQuestion.id === updated.id
+          ? {
+              ...item,
+              originalQuestion: updated,
+              displayOptions: item.displayOptions.map((opt) => ({
+                ...opt,
+                text: updated.options[opt.originalKey],
+              })),
+            }
+          : item
+      )
+    );
+    setResult((prev) =>
+      prev
+        ? {
+            ...prev,
+            questions: prev.questions.map((item) =>
+              item.originalQuestion.id === updated.id
+                ? {
+                    ...item,
+                    originalQuestion: updated,
+                    displayOptions: item.displayOptions.map((opt) => ({
+                      ...opt,
+                      text: updated.options[opt.originalKey],
+                    })),
+                  }
+                : item
+            ),
+          }
+        : prev
+    );
+  };
+
+  const renderQuickEditModals = () => {
+    const siteModalMap: Record<
+      'select' | 'preview' | 'active' | 'result',
+      { title: string; fields: SiteContentFieldSpec[] }
+    > = {
+      select: {
+        title: 'Chỉnh sửa tiêu đề & ghi chú trang Thi thử',
+        fields: [
+          { key: 'examSelectTitle', label: 'Tiêu đề trang chọn đề', type: 'text' },
+          { key: 'examSelectSubtitle', label: 'Mô tả ngắn đầu trang', type: 'text' },
+          { key: 'examSelectNote', label: 'Ghi chú trang chọn đề', type: 'textarea', rows: 3 },
+        ],
+      },
+      preview: {
+        title: 'Chỉnh sửa thông tin & lưu ý trước khi thi',
+        fields: [
+          { key: 'examPreviewBadge', label: 'Nhãn thông tin bài thi', type: 'text' },
+          { key: 'examPreviewNoteTitle', label: 'Tiêu đề khung lưu ý', type: 'text' },
+          { key: 'examPreviewNotes', label: 'Các dòng lưu ý (mỗi dòng 1 ý)', type: 'lines', rows: 4 },
+          { key: 'examStartButtonText', label: 'Chữ trên nút Bắt đầu thi', type: 'text' },
+        ],
+      },
+      active: {
+        title: 'Chỉnh sửa ghi chú khi đang làm bài thi',
+        fields: [
+          { key: 'examActiveNote', label: 'Ghi chú trong phòng thi (trống để ẩn)', type: 'textarea', rows: 3 },
+        ],
+      },
+      result: {
+        title: 'Chỉnh sửa tiêu đề & ghi chú kết quả thi',
+        fields: [
+          { key: 'examPassTitle', label: 'Tiêu đề khi Đạt yêu cầu', type: 'text' },
+          { key: 'examFailTitle', label: 'Tiêu đề khi Không đạt', type: 'text' },
+          { key: 'examResultNote', label: 'Ghi chú màn hình kết quả', type: 'textarea', rows: 3 },
+        ],
+      },
+    };
+
+    return (
+      <>
+        {editingSiteSection && onSaveSiteContent && (
+          <AdminSiteContentModal
+            title={siteModalMap[editingSiteSection].title}
+            siteContent={siteContent}
+            fields={siteModalMap[editingSiteSection].fields}
+            onSave={onSaveSiteContent}
+            onClose={() => setEditingSiteSection(null)}
+          />
+        )}
+        {editingExamModal && onSaveConfig && (
+          <AdminExamQuickModal
+            config={editingExamModal.config}
+            trackId={editingExamModal.trackId}
+            onSaveConfig={handleQuickSaveConfig}
+            onClose={() => setEditingExamModal(null)}
+          />
+        )}
+        {editingQuestionModal && onSaveQuestion && (
+          <AdminQuestionQuickModal
+            question={editingQuestionModal}
+            categories={availableCategories}
+            tags={availableTags}
+            siteContent={siteContent}
+            onSaveQuestion={handleQuickSaveQuestion}
+            onClose={() => setEditingQuestionModal(null)}
+          />
+        )}
+      </>
+    );
+  };
 
   // Notify parent navbar whether an exam is actively running
   useEffect(() => {
@@ -432,29 +587,37 @@ export function ExamFlow({
                   </div>
                 </div>
 
-                {(availableCategories.length > 0 ||
-                  availableTags.length > 0) && (
-                  <button
-                    type="button"
-                    onClick={() => setIsFilterExpanded((v) => !v)}
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-all sm:text-sm ${
-                      isFilterExpanded || activeFilterCount > 0
-                        ? 'border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100/80'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Filter className="h-4 w-4" />
-                    <span>
-                      Chọn nhóm &amp; thẻ{' '}
-                      {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
-                    </span>
-                    {isFilterExpanded ? (
-                      <ChevronUp className="h-4 w-4" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4" />
-                    )}
-                  </button>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {(availableCategories.length > 0 ||
+                    availableTags.length > 0) && (
+                    <button
+                      type="button"
+                      onClick={() => setIsFilterExpanded((v) => !v)}
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-all sm:text-sm ${
+                        isFilterExpanded || activeFilterCount > 0
+                          ? 'border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100/80'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Filter className="h-4 w-4" />
+                      <span>
+                        Chọn nhóm &amp; thẻ{' '}
+                        {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
+                      </span>
+                      {isFilterExpanded ? (
+                        <ChevronUp className="h-4 w-4" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4" />
+                      )}
+                    </button>
+                  )}
+                  {canEditSite && (
+                    <AdminEditButton
+                      label="Sửa trang"
+                      onClick={() => setEditingSiteSection('select')}
+                    />
+                  )}
+                </div>
               </div>
 
               {/* Multi-Category & Multi-Tag Selector for Thi thử */}
@@ -719,6 +882,14 @@ export function ExamFlow({
                                       {config.tracks.length} đội thi
                                     </span>
                                   )}
+                                  {canEditConfig && (
+                                    <AdminEditButton
+                                      label="Sửa đề thi"
+                                      onClick={() =>
+                                        setEditingExamModal({ config })
+                                      }
+                                    />
+                                  )}
                                 </div>
                                 <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-slate-600">
                                   {config.description ||
@@ -780,6 +951,7 @@ export function ExamFlow({
             <div className="hidden lg:block lg:col-span-5" />
           </div>
         </div>
+        {renderQuickEditModals()}
       </div>
     );
   }
@@ -820,18 +992,29 @@ export function ExamFlow({
             <div
               className={`rounded-t-[inherit] bg-gradient-to-r px-6 py-5 text-white sm:px-8 ${parentTheme.bannerGradient}`}
             >
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white ring-1 ring-white/25">
-                  <ParentIcon className="h-6 w-6" />
-                </div>
-                <div>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-white/80">
-                    {parentConfigForTrack.name}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white ring-1 ring-white/25">
+                    <ParentIcon className="h-6 w-6" />
                   </div>
-                  <h1 className="text-xl font-extrabold sm:text-2xl">
-                    Chọn đội thi của bạn
-                  </h1>
+                  <div>
+                    <div className="text-xs font-semibold uppercase tracking-wider text-white/80">
+                      {parentConfigForTrack.name}
+                    </div>
+                    <h1 className="text-xl font-extrabold sm:text-2xl">
+                      Chọn đội thi của bạn
+                    </h1>
+                  </div>
                 </div>
+                {canEditConfig && (
+                  <AdminEditButton
+                    label="Sửa hình thức thi"
+                    variant="dark"
+                    onClick={() =>
+                      setEditingExamModal({ config: parentConfigForTrack })
+                    }
+                  />
+                )}
               </div>
             </div>
 
@@ -882,15 +1065,29 @@ export function ExamFlow({
                         >
                           {idx + 1}
                         </span>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                            matchingPool.length > 0
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : 'bg-rose-50 text-rose-700'
-                          }`}
-                        >
-                          {matchingPool.length} câu khả dụng
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                              matchingPool.length > 0
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : 'bg-rose-50 text-rose-700'
+                            }`}
+                          >
+                            {matchingPool.length} câu khả dụng
+                          </span>
+                          {canEditConfig && (
+                            <AdminEditButton
+                              label="Sửa đội này"
+                              variant={isHotline ? 'amber' : 'light'}
+                              onClick={() =>
+                                setEditingExamModal({
+                                  config: parentConfigForTrack,
+                                  trackId: track.id,
+                                })
+                              }
+                            />
+                          )}
+                        </div>
                       </div>
 
                       <h2 className="mt-4 text-lg font-extrabold text-slate-900">
@@ -1064,10 +1261,39 @@ export function ExamFlow({
               />
               <div className="relative flex items-start justify-between gap-4">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold tracking-wide uppercase backdrop-blur-xs">
-                    <ThemeIcon className="h-3.5 w-3.5" />
-                    <span>{siteContent.examPreviewBadge}</span>
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold tracking-wide uppercase backdrop-blur-xs">
+                      <ThemeIcon className="h-3.5 w-3.5" />
+                      <span>{siteContent.examPreviewBadge}</span>
+                    </span>
+                    {canEditSite && (
+                      <AdminEditButton
+                        label="Sửa lưu ý"
+                        variant="dark"
+                        onClick={() => setEditingSiteSection('preview')}
+                      />
+                    )}
+                    {canEditConfig &&
+                      !selectedConfig.id.startsWith('custom-') && (
+                        <AdminEditButton
+                          label="Sửa đề thi"
+                          variant="dark"
+                          onClick={() => {
+                            if (parentConfigForTrack) {
+                              const activeTr = parentConfigForTrack.tracks?.find(
+                                (t) => selectedConfig.name.includes(t.name)
+                              );
+                              setEditingExamModal({
+                                config: parentConfigForTrack,
+                                trackId: activeTr?.id,
+                              });
+                            } else {
+                              setEditingExamModal({ config: selectedConfig });
+                            }
+                          }}
+                        />
+                      )}
+                  </div>
                   <h1 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">
                     {selectedConfig.name}
                   </h1>
@@ -1259,6 +1485,7 @@ export function ExamFlow({
             </div>
           </div>
         </div>
+        {renderQuickEditModals()}
       </div>
     );
   }
@@ -1291,7 +1518,7 @@ export function ExamFlow({
           />
         )}
 
-        <div className="relative z-10 mx-auto max-w-6xl px-4 pt-5 pb-24 sm:px-6 sm:pt-7 sm:pb-28">
+        <div className="relative mx-auto max-w-6xl px-4 pt-5 pb-24 sm:px-6 sm:pt-7 sm:pb-28">
           {/* Exam Status Header (non-sticky so question controls never get occluded while scrolling) */}
           <div
             className={`evn-orbit-card ${theme.orbitClass} evn-orbit-sm relative z-10 rounded-2xl border bg-white/92 shadow-[0_12px_34px_-14px_rgba(15,23,42,0.16)] backdrop-blur-md`}
@@ -1382,30 +1609,40 @@ export function ExamFlow({
                       </span>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleToggleFlag(currentItem.originalQuestion.id)
-                      }
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                        flaggedIds.includes(currentItem.originalQuestion.id)
-                          ? 'border-amber-400 bg-amber-50 text-amber-800'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      <Flag
-                        className={`h-3.5 w-3.5 ${
+                    <div className="flex flex-wrap items-center gap-2">
+                      {canEditQuestion && (
+                        <AdminEditButton
+                          label="Sửa câu hỏi"
+                          onClick={() =>
+                            setEditingQuestionModal(currentItem.originalQuestion)
+                          }
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleToggleFlag(currentItem.originalQuestion.id)
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                           flaggedIds.includes(currentItem.originalQuestion.id)
-                            ? 'fill-amber-500 text-amber-600'
-                            : ''
+                            ? 'border-amber-400 bg-amber-50 text-amber-800'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                         }`}
-                      />
-                      <span>
-                        {flaggedIds.includes(currentItem.originalQuestion.id)
-                          ? 'Đã đánh dấu xem lại'
-                          : 'Đánh dấu xem lại'}
-                      </span>
-                    </button>
+                      >
+                        <Flag
+                          className={`h-3.5 w-3.5 ${
+                            flaggedIds.includes(currentItem.originalQuestion.id)
+                              ? 'fill-amber-500 text-amber-600'
+                              : ''
+                          }`}
+                        />
+                        <span>
+                          {flaggedIds.includes(currentItem.originalQuestion.id)
+                            ? 'Đã đánh dấu xem lại'
+                            : 'Đánh dấu xem lại'}
+                        </span>
+                      </button>
+                    </div>
                   </div>
 
                   <h2
@@ -1664,17 +1901,27 @@ export function ExamFlow({
                 </div>
               )}
 
-              {siteContent.examActiveNote && (
-                <div className="mt-4 flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50/80 p-3 text-xs leading-relaxed text-slate-700">
-                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600" />
-                  <div className="whitespace-pre-line">
-                    {siteContent.examActiveNote}
+              {(siteContent.examActiveNote || canEditSite) && (
+                <div className="mt-4 flex flex-wrap items-start justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/80 p-3 text-xs leading-relaxed text-slate-700">
+                  <div className="flex min-w-0 flex-1 items-start gap-2">
+                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600" />
+                    <div className="whitespace-pre-line">
+                      {siteContent.examActiveNote ||
+                        'Chưa có ghi chú phòng thi (chỉ Quản trị nhìn thấy).'}
+                    </div>
                   </div>
+                  {canEditSite && (
+                    <AdminEditButton
+                      label={siteContent.examActiveNote ? 'Sửa' : 'Thêm ghi chú'}
+                      onClick={() => setEditingSiteSection('active')}
+                    />
+                  )}
                 </div>
               )}
             </div>
           </div>
         </div>
+        {renderQuickEditModals()}
 
         {/* Submit Confirmation Modal */}
         {showSubmitConfirm && (
@@ -1801,11 +2048,20 @@ export function ExamFlow({
           >
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <div className="inline-flex items-center gap-2 rounded-full bg-white/20 px-3 py-1 text-xs font-bold uppercase tracking-wider">
-                  <Award className="h-4 w-4" />
-                  <span>
-                    {result.timedOut ? 'Hết thời gian làm bài' : 'Đã nộp bài thi'}
-                  </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-2 rounded-full bg-white/20 px-3 py-1 text-xs font-bold uppercase tracking-wider">
+                    <Award className="h-4 w-4" />
+                    <span>
+                      {result.timedOut ? 'Hết thời gian làm bài' : 'Đã nộp bài thi'}
+                    </span>
+                  </div>
+                  {canEditSite && (
+                    <AdminEditButton
+                      label="Sửa tiêu đề & ghi chú"
+                      variant="dark"
+                      onClick={() => setEditingSiteSection('result')}
+                    />
+                  )}
                 </div>
                 <h1 className="mt-3 text-2xl font-extrabold sm:text-3xl">
                   {result.passed
@@ -2037,9 +2293,17 @@ export function ExamFlow({
                           </span>
                         )}
                       </div>
-                      <span className="text-xs font-medium text-slate-500">
-                        {getQuestionCategories(q).join(' • ')}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-medium text-slate-500">
+                          {getQuestionCategories(q).join(' • ')}
+                        </span>
+                        {canEditQuestion && (
+                          <AdminEditButton
+                            label="Sửa câu hỏi"
+                            onClick={() => setEditingQuestionModal(q)}
+                          />
+                        )}
+                      </div>
                     </div>
 
                     <p className="mt-3 text-base font-semibold leading-relaxed text-slate-900">
@@ -2107,6 +2371,7 @@ export function ExamFlow({
           </div>
         </div>
         </div>
+        {renderQuickEditModals()}
       </div>
     );
   }

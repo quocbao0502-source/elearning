@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   Check,
@@ -186,6 +187,7 @@ export function ExamConfigManager({
       : undefined;
 
     const payload: ExamConfig = {
+      ...(existing ?? {}),
       id: formState.id || `exam-${Date.now()}`,
       name: formState.name.trim(),
       description: formState.description.trim(),
@@ -564,10 +566,17 @@ export function ExamConfigManager({
       )}
 
       {/* Create / Edit Config Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4 backdrop-blur-xs">
-          <div className="my-8 w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+      {isModalOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-xs sm:p-6"
+            onClick={() => setIsModalOpen(false)}
+          >
+            <div
+              className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-white px-5 py-4 sm:px-6">
               <h3 className="text-lg font-bold text-slate-900">
                 {formState.id
                   ? 'Chỉnh sửa hình thức thi thử'
@@ -582,7 +591,11 @@ export function ExamConfigManager({
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            <form
+              onSubmit={handleSubmit}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 sm:px-6">
               <div>
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
                   Tên hình thức thi *
@@ -1072,6 +1085,184 @@ export function ExamConfigManager({
                             />
                           </div>
 
+                          <div className="grid gap-2 sm:grid-cols-3">
+                            <div>
+                              <label className="mb-0.5 block text-[11px] font-semibold text-slate-500">
+                                Số câu riêng (trống = mặc định)
+                              </label>
+                              <input
+                                type="number"
+                                min={1}
+                                max={200}
+                                value={track.questionCount ?? ''}
+                                placeholder={String(formState.questionCount)}
+                                onChange={(e) =>
+                                  setFormState((s) => ({
+                                    ...s,
+                                    tracks: s.tracks.map((tr, i) =>
+                                      i === tIdx
+                                        ? {
+                                            ...tr,
+                                            questionCount:
+                                              e.target.value === ''
+                                                ? undefined
+                                                : Math.max(
+                                                    1,
+                                                    Number(e.target.value)
+                                                  ),
+                                          }
+                                        : tr
+                                    ),
+                                  }))
+                                }
+                                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-900"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-0.5 block text-[11px] font-semibold text-slate-500">
+                                Thời gian riêng (phút)
+                              </label>
+                              <input
+                                type="number"
+                                min={1}
+                                max={240}
+                                value={track.durationMinutes ?? ''}
+                                placeholder={String(formState.durationMinutes)}
+                                onChange={(e) =>
+                                  setFormState((s) => ({
+                                    ...s,
+                                    tracks: s.tracks.map((tr, i) =>
+                                      i === tIdx
+                                        ? {
+                                            ...tr,
+                                            durationMinutes:
+                                              e.target.value === ''
+                                                ? undefined
+                                                : Math.max(
+                                                    1,
+                                                    Number(e.target.value)
+                                                  ),
+                                          }
+                                        : tr
+                                    ),
+                                  }))
+                                }
+                                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-900"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-0.5 block text-[11px] font-semibold text-slate-500">
+                                Điểm đạt riêng
+                              </label>
+                              <input
+                                type="number"
+                                min={1}
+                                max={200}
+                                value={track.passValue ?? ''}
+                                placeholder={String(formState.passValue)}
+                                onChange={(e) =>
+                                  setFormState((s) => ({
+                                    ...s,
+                                    tracks: s.tracks.map((tr, i) =>
+                                      i === tIdx
+                                        ? {
+                                            ...tr,
+                                            passValue:
+                                              e.target.value === ''
+                                                ? undefined
+                                                : Math.max(
+                                                    1,
+                                                    Number(e.target.value)
+                                                  ),
+                                          }
+                                        : tr
+                                    ),
+                                  }))
+                                }
+                                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-900"
+                              />
+                            </div>
+                          </div>
+
+                          {track.sections && track.sections.length > 0 && (
+                            <div className="space-y-1.5 rounded-lg border border-amber-200/80 bg-amber-50/50 p-2.5">
+                              <p className="text-[11px] font-bold text-amber-900">
+                                Các phần thi ({track.sections.length}):
+                              </p>
+                              {track.sections.map((sec, sIdx) => (
+                                <div
+                                  key={sec.id}
+                                  className="grid gap-2 sm:grid-cols-12 sm:items-center"
+                                >
+                                  <input
+                                    type="text"
+                                    required
+                                    value={sec.title}
+                                    onChange={(e) =>
+                                      setFormState((s) => ({
+                                        ...s,
+                                        tracks: s.tracks.map((tr, i) =>
+                                          i === tIdx
+                                            ? {
+                                                ...tr,
+                                                sections: (tr.sections ?? []).map(
+                                                  (sc, j) =>
+                                                    j === sIdx
+                                                      ? {
+                                                          ...sc,
+                                                          title: e.target.value,
+                                                        }
+                                                      : sc
+                                                ),
+                                              }
+                                            : tr
+                                        ),
+                                      }))
+                                    }
+                                    className="rounded-md border border-amber-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-900 sm:col-span-8"
+                                  />
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={200}
+                                    value={sec.questionCount ?? ''}
+                                    placeholder="Số câu"
+                                    onChange={(e) =>
+                                      setFormState((s) => ({
+                                        ...s,
+                                        tracks: s.tracks.map((tr, i) =>
+                                          i === tIdx
+                                            ? {
+                                                ...tr,
+                                                sections: (tr.sections ?? []).map(
+                                                  (sc, j) =>
+                                                    j === sIdx
+                                                      ? {
+                                                          ...sc,
+                                                          questionCount:
+                                                            e.target.value === ''
+                                                              ? undefined
+                                                              : Math.max(
+                                                                  0,
+                                                                  Number(
+                                                                    e.target.value
+                                                                  )
+                                                                ),
+                                                        }
+                                                      : sc
+                                                ),
+                                              }
+                                            : tr
+                                        ),
+                                      }))
+                                    }
+                                    className="rounded-md border border-amber-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-900 sm:col-span-4"
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
                           <div>
                             <p className="mb-1 text-[11px] font-semibold text-slate-500">
                               Lấy từ {siteContent.categoryLabel.toLowerCase()} (bỏ trống = mọi nhóm):
@@ -1142,8 +1333,9 @@ export function ExamConfigManager({
                 />
                 Kích hoạt hình thức thi này để Người học có thể chọn ngay
               </label>
+              </div>
 
-              <div className="flex justify-end gap-2.5 border-t border-slate-100 pt-4">
+              <div className="flex shrink-0 justify-end gap-2.5 border-t border-slate-100 bg-slate-50/90 px-5 py-3.5 sm:px-6">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
@@ -1160,7 +1352,8 @@ export function ExamConfigManager({
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

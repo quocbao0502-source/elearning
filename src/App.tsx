@@ -3,6 +3,10 @@ import { CoverPortal } from './components/CoverPortal';
 import { Navbar, type AppSection, type UserViewMode } from './components/Navbar';
 import { AdminDashboard } from './components/admin/AdminDashboard';
 import { AdminLogin } from './components/admin/AdminLogin';
+import {
+  AdminEditButton,
+  AdminSiteContentModal,
+} from './components/admin/AdminQuickEdit';
 import type { CategoryDeleteMode } from './components/admin/CategoryTagManager';
 import type { FileDeleteMode } from './components/admin/UploadedFilesManager';
 import { ExamFlow } from './components/user/ExamFlow';
@@ -85,6 +89,7 @@ export function App() {
   const [userMode, setUserMode] = useState<UserViewMode>('home');
   const [isExamRunning, setIsExamRunning] = useState<boolean>(false);
   const [isAdminAuth, setIsAdminAuth] = useState<boolean>(getAdminAuthenticated);
+  const [isEditingFooter, setIsEditingFooter] = useState<boolean>(false);
 
   const [questions, setQuestions] = useState<Question[]>(() => {
     const loaded = loadQuestions();
@@ -858,6 +863,7 @@ export function App() {
         siteContent={siteContent}
         onEnterLearner={navigateToUserHome}
         onEnterAdmin={navigateToAdmin}
+        onSaveSiteContent={handleSaveSiteContent}
       />
     );
   }
@@ -893,6 +899,7 @@ export function App() {
           onNavigateCover={navigateToCover}
           onNavigateUserHome={navigateToUserHome}
           onNavigateAdmin={navigateToAdmin}
+          onSaveSiteContent={handleSaveSiteContent}
         />
 
         <main className="flex flex-1 flex-col">
@@ -953,6 +960,9 @@ export function App() {
               categories={categories}
               tags={tags}
               siteContent={siteContent}
+              isAdminAuthenticated={isAdminAuth}
+              onSaveQuestion={handleSaveQuestion}
+              onSaveSiteContent={handleSaveSiteContent}
               onBackHome={() => setUserMode('home')}
             />
           ) : userMode === 'practice' ? (
@@ -962,6 +972,9 @@ export function App() {
               categories={categories}
               tags={tags}
               siteContent={siteContent}
+              isAdminAuthenticated={isAdminAuth}
+              onSaveQuestion={handleSaveQuestion}
+              onSaveSiteContent={handleSaveSiteContent}
               onBackHome={() => setUserMode('home')}
             />
           ) : userMode === 'exam' ? (
@@ -971,6 +984,10 @@ export function App() {
               categories={categories}
               tags={tags}
               siteContent={siteContent}
+              isAdminAuthenticated={isAdminAuth}
+              onSaveConfig={handleSaveConfig}
+              onSaveQuestion={handleSaveQuestion}
+              onSaveSiteContent={handleSaveSiteContent}
               onBackHome={() => setUserMode('home')}
               onExamRunningChange={setIsExamRunning}
             />
@@ -980,6 +997,8 @@ export function App() {
               activeExamCount={activeExamCount}
               categoryCount={categories.length}
               siteContent={siteContent}
+              isAdminAuthenticated={isAdminAuth}
+              onSaveSiteContent={handleSaveSiteContent}
               onStartStudy={() => setUserMode('study')}
               onStartPractice={() => setUserMode('practice')}
               onStartExam={() => setUserMode('exam')}
@@ -987,10 +1006,34 @@ export function App() {
           )}
         </main>
 
-        {siteContent.footerText && (
-          <footer className="relative z-10 border-t border-slate-200/80 bg-white/80 py-4 text-center text-xs font-medium text-slate-500 backdrop-blur-md">
-            {siteContent.footerText}
+        {(siteContent.footerText || isAdminAuth) && (
+          <footer className="relative z-10 border-t border-slate-200/80 bg-white/80 px-4 py-4 text-center text-xs font-medium text-slate-500 backdrop-blur-md">
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-2">
+              <span>{siteContent.footerText || '(Chưa đặt nội dung Footer)'}</span>
+              {isAdminAuth && (
+                <AdminEditButton
+                  label="Sửa Footer"
+                  onClick={() => setIsEditingFooter(true)}
+                />
+              )}
+            </div>
           </footer>
+        )}
+
+        {isEditingFooter && (
+          <AdminSiteContentModal
+            title="Chỉnh sửa Chân trang (Footer)"
+            siteContent={siteContent}
+            fields={[
+              {
+                key: 'footerText',
+                label: 'Nội dung Footer (để trống để ẩn)',
+                type: 'text',
+              },
+            ]}
+            onSave={handleSaveSiteContent}
+            onClose={() => setIsEditingFooter(false)}
+          />
         )}
       </div>
     </div>
