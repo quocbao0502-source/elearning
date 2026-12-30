@@ -27,10 +27,10 @@
 
 @keyframes evnFloatSlow {
   0%, 100% {
-    transform: translateY(0px);
+    transform: translateY(0px) scale(1);
   }
   50% {
-    transform: translateY(-6px);
+    transform: translateY(-9px) scale(1.022);
   }
 }
 
@@ -43,17 +43,267 @@
   }
 }
 
+@keyframes evnSpinReverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes evnPulseGlow {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.07);
+  }
+}
+
+@keyframes evnSheenSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.55;
+  }
+  42% {
+    transform: translateX(180%) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(180%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes evnTwinkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.75);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+}
+
 .animate-evn-float {
-  animation: evnFloatSlow 6s ease-in-out infinite;
+  animation: evnFloatSlow 4.5s ease-in-out infinite;
 }
 
 .animate-evn-spin-slow {
-  animation: evnSpinSlow 42s linear infinite;
+  animation: evnSpinSlow 16s linear infinite;
+}
+
+.animate-evn-spin-reverse {
+  animation: evnSpinReverse 24s linear infinite;
+}
+
+.animate-evn-pulse-glow {
+  animation: evnPulseGlow 3.2s ease-in-out infinite;
+}
+
+.animate-evn-sheen {
+  animation: evnSheenSweep 4.8s ease-in-out infinite;
+}
+
+.animate-evn-twinkle {
+  animation: evnTwinkle 2.4s ease-in-out infinite;
+}
+
+@property --evn-border-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes evnBorderOrbit {
+  0% {
+    --evn-border-angle: 0deg;
+  }
+  100% {
+    --evn-border-angle: 360deg;
+  }
+}
+
+@keyframes evnOrbTravel {
+  0% {
+    offset-distance: 0%;
+  }
+  100% {
+    offset-distance: 100%;
+  }
+}
+
+.evn-orbit-card {
+  --evn-orbit-g1: #10b981;
+  --evn-orbit-g2: #0ea5e9;
+  --evn-orbit-g3: #6366f1;
+  --evn-orbit-g4: #f59e0b;
+  --evn-orbit-g5: #f97316;
+  --evn-orb-a: #fde047;
+  --evn-orb-a-glow: rgba(252, 211, 77, 0.95);
+  --evn-orb-b: #7dd3fc;
+  --evn-orb-b-glow: rgba(56, 189, 248, 0.95);
+  --evn-orbit-size: 2.5px;
+  --evn-orb-size: 11px;
+  --evn-orbit-speed: 6.5s;
+  border-color: transparent !important;
+}
+
+:where(.evn-orbit-card):not(.sticky) {
+  position: relative;
+}
+
+/* Vibrant animated 360-degree border */
+.evn-orbit-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: var(--evn-orbit-size);
+  background: conic-gradient(
+    from var(--evn-border-angle),
+    var(--evn-orbit-g1) 0deg,
+    var(--evn-orbit-g2) 72deg,
+    var(--evn-orbit-g3) 144deg,
+    var(--evn-orbit-g4) 216deg,
+    var(--evn-orbit-g5) 288deg,
+    var(--evn-orbit-g1) 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 20;
+  opacity: 0.94;
+  animation: evnBorderOrbit var(--evn-orbit-speed) linear infinite;
+  transition: opacity 0.25s ease, filter 0.25s ease;
+}
+
+.evn-orbit-card:hover > .evn-orbit-ring {
+  opacity: 1;
+  filter: saturate(1.2) brightness(1.08);
+}
+
+/* Two opposite glowing circular orbs chasing along the card perimeter (opt-in via .evn-orbit-orbs) */
+.evn-orbit-orbs::before,
+.evn-orbit-orbs::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--evn-orb-size);
+  height: var(--evn-orb-size);
+  border-radius: 9999px;
+  offset-path: border-box;
+  offset-anchor: center;
+  offset-rotate: 0deg;
+  pointer-events: none;
+  z-index: 30;
+  animation: evnOrbTravel var(--evn-orbit-speed) linear infinite;
+}
+
+.evn-orbit-orbs::before {
+  background: radial-gradient(circle, #ffffff 18%, var(--evn-orb-a) 68%, transparent 100%);
+  box-shadow:
+    0 0 10px 3px var(--evn-orb-a-glow),
+    0 0 20px 5px var(--evn-orb-a-glow);
+}
+
+.evn-orbit-orbs::after {
+  background: radial-gradient(circle, #ffffff 18%, var(--evn-orb-b) 68%, transparent 100%);
+  box-shadow:
+    0 0 10px 3px var(--evn-orb-b-glow),
+    0 0 20px 5px var(--evn-orb-b-glow);
+  animation-delay: calc(var(--evn-orbit-speed) * -0.5);
+}
+
+.evn-orbit-sm {
+  --evn-orbit-size: 1.75px;
+  --evn-orb-size: 8.5px;
+  --evn-orbit-speed: 7.5s;
+}
+
+.evn-orbit-emerald {
+  --evn-orbit-g1: #059669;
+  --evn-orbit-g2: #10b981;
+  --evn-orbit-g3: #2dd4bf;
+  --evn-orbit-g4: #06b6d4;
+  --evn-orbit-g5: #6ee7b7;
+  --evn-orb-a: #6ee7b7;
+  --evn-orb-a-glow: rgba(16, 185, 129, 0.95);
+  --evn-orb-b: #67e8f9;
+  --evn-orb-b-glow: rgba(6, 182, 212, 0.95);
+}
+
+.evn-orbit-blue {
+  --evn-orbit-g1: #1d4ed8;
+  --evn-orbit-g2: #2563eb;
+  --evn-orbit-g3: #0ea5e9;
+  --evn-orbit-g4: #6366f1;
+  --evn-orbit-g5: #38bdf8;
+  --evn-orb-a: #7dd3fc;
+  --evn-orb-a-glow: rgba(56, 189, 248, 0.95);
+  --evn-orb-b: #fde047;
+  --evn-orb-b-glow: rgba(251, 191, 36, 0.95);
+}
+
+.evn-orbit-amber {
+  --evn-orbit-g1: #d97706;
+  --evn-orbit-g2: #f59e0b;
+  --evn-orbit-g3: #f97316;
+  --evn-orbit-g4: #fb7185;
+  --evn-orbit-g5: #fbbf24;
+  --evn-orb-a: #fde047;
+  --evn-orb-a-glow: rgba(251, 191, 36, 0.95);
+  --evn-orb-b: #fdba74;
+  --evn-orb-b-glow: rgba(249, 115, 22, 0.95);
+}
+
+.evn-orbit-rose {
+  --evn-orbit-g1: #be123c;
+  --evn-orbit-g2: #e11d48;
+  --evn-orbit-g3: #f43f5e;
+  --evn-orbit-g4: #fb923c;
+  --evn-orbit-g5: #fda4af;
+  --evn-orb-a: #fda4af;
+  --evn-orb-a-glow: rgba(244, 63, 94, 0.95);
+  --evn-orb-b: #fcd34d;
+  --evn-orb-b-glow: rgba(251, 191, 36, 0.95);
+}
+
+.evn-orbit-spectrum {
+  --evn-orbit-g1: #10b981;
+  --evn-orbit-g2: #0ea5e9;
+  --evn-orbit-g3: #6366f1;
+  --evn-orbit-g4: #f59e0b;
+  --evn-orbit-g5: #f97316;
+  --evn-orb-a: #fde047;
+  --evn-orb-a-glow: rgba(252, 211, 77, 0.95);
+  --evn-orb-b: #7dd3fc;
+  --evn-orb-b-glow: rgba(56, 189, 248, 0.95);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-evn-float,
-  .animate-evn-spin-slow {
+  .animate-evn-spin-slow,
+  .animate-evn-spin-reverse,
+  .animate-evn-pulse-glow,
+  .animate-evn-sheen,
+  .animate-evn-twinkle,
+  .evn-orbit-ring,
+  .evn-orbit-orbs::before,
+  .evn-orbit-orbs::after {
     animation: none;
   }
 }

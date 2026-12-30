@@ -5,9 +5,12 @@ import {
   ArrowRight,
   Award,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Clock,
+  Filter,
   Flag,
   HelpCircle,
   Info,
@@ -15,7 +18,9 @@ import {
   RotateCcw,
   Send,
   ShieldCheck,
+  SlidersHorizontal,
   TrendingUp,
+  X,
   XCircle,
   Zap,
 } from 'lucide-react';
@@ -29,23 +34,32 @@ import type {
 } from '../../types/quiz';
 import {
   buildShuffledExam,
+  computeTaxonomyCounts,
+  extractUniqueCategoriesAndTags,
   formatDurationMMSS,
   getMatchingQuestionsForConfig,
   getQuestionCategories,
   getRequiredCorrectCount,
+  mergeExamConfigWithTrack,
+  resolveSectionQuestionCount,
+  type TagMatchMode,
 } from '../../utils/examGenerator';
 import { shouldRenderScenicBackground } from '../../utils/backgroundScene';
+import { getFrostedCardStyle, getQuestionFontClasses } from '../../utils/theme';
 import { CustomBlocksRenderer } from './CustomBlocksRenderer';
+import { TaxonomyFilterPanel } from './TaxonomyFilterPanel';
 
 interface ExamFlowProps {
   questions: Question[];
   examConfigs: ExamConfig[];
+  categories: string[];
+  tags: string[];
   siteContent: SiteContentConfig;
   onBackHome: () => void;
   onExamRunningChange: (running: boolean) => void;
 }
 
-type ExamStage = 'select' | 'preview' | 'active' | 'result';
+type ExamStage = 'select' | 'track' | 'preview' | 'active' | 'result';
 type ReviewFilter = 'all' | 'wrong' | 'flagged';
 
 function stripLeadingOptionLabel(text: string): string {
@@ -70,6 +84,7 @@ function getExamTheme(name: string) {
       hoverBorder: 'hover:border-emerald-400 hover:shadow-[0_24px_48px_-14px_rgba(5,150,105,0.24)]',
       cornerGlow: 'bg-emerald-100/75',
       badge: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+      orbitClass: 'evn-orbit-emerald',
       label: 'Chuyên đề an toàn',
       activeBgImage: '/images/bg-exam-safety.jpg',
     };
@@ -84,6 +99,7 @@ function getExamTheme(name: string) {
       hoverBorder: 'hover:border-amber-400 hover:shadow-[0_24px_48px_-14px_rgba(217,119,6,0.25)]',
       cornerGlow: 'bg-amber-100/75',
       badge: 'border-amber-200 bg-amber-50 text-amber-800',
+      orbitClass: 'evn-orbit-amber',
       label: 'Sát hạch nâng bậc',
       activeBgImage: '/images/bg-exam-field.jpg',
     };
@@ -97,6 +113,7 @@ function getExamTheme(name: string) {
     hoverBorder: 'hover:border-blue-400 hover:shadow-[0_24px_48px_-14px_rgba(37,99,235,0.24)]',
     cornerGlow: 'bg-blue-100/75',
     badge: 'border-blue-200 bg-blue-50 text-blue-700',
+    orbitClass: 'evn-orbit-blue',
     label: 'Sát hạch định kỳ',
     activeBgImage: '/images/bg-exam-classroom.jpg',
   };
@@ -105,6 +122,8 @@ function getExamTheme(name: string) {
 export function ExamFlow({
   questions,
   examConfigs,
+  categories: managedCategories,
+  tags: managedTags,
   siteContent,
   onBackHome,
   onExamRunningChange,
@@ -114,7 +133,42 @@ export function ExamFlow({
     [examConfigs]
   );
 
+  const { categories: questionCategories, tags: questionTags } = useMemo(
+    () => extractUniqueCategoriesAndTags(questions),
+    [questions]
+  );
+
+  const availableCategories = useMemo(
+    () => Array.from(new Set([...managedCategories, ...questionCategories])),
+    [managedCategories, questionCategories]
+  );
+
+  const availableTags = useMemo(
+    () => Array.from(new Set([...managedTags, ...questionTags])),
+    [managedTags, questionTags]
+  );
+
+  const { categoryCounts, tagCounts } = useMemo(
+    () => computeTaxonomyCounts(questions, availableCategories, availableTags),
+    [questions, availableCategories, availableTags]
+  );
+
+  const [isFilterExpanded, setIsFilterExpanded] = useState<boolean>(false);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [categoryMatchMode, setCategoryMatchMode] =
+    useState<TagMatchMode>('any');
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [tagMatchMode, setTagMatchMode] = useState<TagMatchMode>('any');
+
+  // Custom multi-tag exam options
+  const [customQuestionCount, setCustomQuestionCount] = useState<number>(20);
+  const [customDurationMinutes, setCustomDurationMinutes] =
+    useState<number>(20);
+  const [customPassPercent, setCustomPassPercent] = useState<number>(70);
+
   const [stage, setStage] = useState<ExamStage>('select');
+  const [parentConfigForTrack, setParentConfigForTrack] =
+    useState<ExamConfig | null>(null);
   const [selectedConfig, setSelectedConfig] = useState<ExamConfig | null>(null);
 
   // Active exam state
@@ -223,6 +277,12 @@ export function ExamFlow({
   }, [stage, secondsLeft, finishExam]);
 
   const handleChooseConfig = (config: ExamConfig) => {
+    if (config.tracks && config.tracks.length > 0) {
+      setParentConfigForTrack(config);
+      setStage('track');
+      return;
+    }
+    setParentConfigForTrack(null);
     setSelectedConfig(config);
     setStage('preview');
   };
@@ -259,6 +319,79 @@ export function ExamFlow({
   };
 
   const showScenicBg = shouldRenderScenicBackground(siteContent);
+  const frostedStyle = getFrostedCardStyle(siteContent.cardOpacity);
+  const fontClasses = getQuestionFontClasses(siteContent.questionFontScale);
+
+  const activeFilterCount = selectedCategories.length + selectedTags.length;
+
+  const customFilteredPool = useMemo(() => {
+    return getMatchingQuestionsForConfig(questions, {
+      sourceType: activeFilterCount > 0 ? 'filtered' : 'all',
+      sourceCategories: selectedCategories,
+      categoryMatchMode,
+      sourceTags: selectedTags,
+      tagMatchMode,
+    });
+  }, [
+    questions,
+    activeFilterCount,
+    selectedCategories,
+    categoryMatchMode,
+    selectedTags,
+    tagMatchMode,
+  ]);
+
+  const handleToggleCategory = (cat: string) => {
+    setSelectedCategories((prev) =>
+      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+    );
+  };
+
+  const handleToggleTag = (tag: string) => {
+    setSelectedTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
+
+  const handleStartCustomExamPreview = () => {
+    const now = new Date().toISOString();
+    const parts: string[] = [];
+    if (selectedCategories.length > 0) {
+      parts.push(summarizeCategoriesLabel(selectedCategories));
+    }
+    if (selectedTags.length > 0) {
+      parts.push(selectedTags.join(', '));
+    }
+
+    const customConfig: ExamConfig = {
+      id: `exam-custom-${Date.now()}`,
+      name:
+        parts.length > 0
+          ? `Thi thử tự chọn (${parts.join(' • ')})`
+          : 'Thi thử tổng hợp tự chọn',
+      description:
+        activeFilterCount > 0
+          ? `Đề thi ngẫu nhiên được tạo từ ${selectedCategories.length} ${siteContent.categoryLabel.toLowerCase()} và ${selectedTags.length} ${siteContent.tagLabel.toLowerCase()} bạn đã chọn.`
+          : 'Đề thi ngẫu nhiên từ toàn bộ ngân hàng câu hỏi theo thông số tự chọn.',
+      questionCount: Math.max(
+        1,
+        Math.min(customQuestionCount, Math.max(1, customFilteredPool.length))
+      ),
+      durationMinutes: Math.max(1, customDurationMinutes),
+      sourceType: activeFilterCount > 0 ? 'filtered' : 'all',
+      sourceCategories: selectedCategories,
+      categoryMatchMode,
+      sourceTags: selectedTags,
+      tagMatchMode,
+      passRuleType: 'percent',
+      passValue: customPassPercent,
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    handleChooseConfig(customConfig);
+  };
 
   // ==================== STAGE 1: SELECT EXAM MODE ====================
   if (stage === 'select') {
@@ -276,7 +409,8 @@ export function ExamFlow({
           <div className="grid items-start gap-6 md:grid-cols-12">
             {/* Left-anchored stack so the right-side "HỌC TẬP & ĐÀO TẠO" team illustration stays clear */}
             <div className="space-y-4 md:col-span-8 lg:col-span-7">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/90 bg-white/88 px-4 py-3.5 shadow-[0_10px_30px_-14px_rgba(15,23,42,0.14)] backdrop-blur-md sm:px-5">
+              <div className="evn-orbit-card evn-orbit-spectrum evn-orbit-sm flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white/88 px-4 py-3.5 shadow-[0_10px_30px_-14px_rgba(15,23,42,0.14)] backdrop-blur-md sm:px-5">
+                <span aria-hidden="true" className="evn-orbit-ring" />
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
@@ -297,12 +431,228 @@ export function ExamFlow({
                     )}
                   </div>
                 </div>
+
+                {(availableCategories.length > 0 ||
+                  availableTags.length > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => setIsFilterExpanded((v) => !v)}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-all sm:text-sm ${
+                      isFilterExpanded || activeFilterCount > 0
+                        ? 'border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100/80'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Filter className="h-4 w-4" />
+                    <span>
+                      Chọn nhóm &amp; thẻ{' '}
+                      {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
+                    </span>
+                    {isFilterExpanded ? (
+                      <ChevronUp className="h-4 w-4" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
+                  </button>
+                )}
               </div>
+
+              {/* Multi-Category & Multi-Tag Selector for Thi thử */}
+              {(isFilterExpanded || activeFilterCount > 0) && (
+                <div
+                  style={frostedStyle}
+                  className="evn-orbit-card evn-orbit-blue evn-orbit-sm rounded-2xl border shadow-sm backdrop-blur-md"
+                >
+                  <span aria-hidden="true" className="evn-orbit-ring" />
+                  {isFilterExpanded && (
+                    <div className="p-4 sm:p-5">
+                      <TaxonomyFilterPanel
+                        categories={availableCategories}
+                        tags={availableTags}
+                        totalQuestionCount={questions.length}
+                        categoryCounts={categoryCounts}
+                        tagCounts={tagCounts}
+                        selectedCategories={selectedCategories}
+                        categoryMatchMode={categoryMatchMode}
+                        selectedTags={selectedTags}
+                        tagMatchMode={tagMatchMode}
+                        siteContent={siteContent}
+                        onToggleCategory={handleToggleCategory}
+                        onClearCategories={() => setSelectedCategories([])}
+                        onChangeCategoryMatchMode={setCategoryMatchMode}
+                        onToggleTag={handleToggleTag}
+                        onClearTags={() => setSelectedTags([])}
+                        onChangeTagMatchMode={setTagMatchMode}
+                      />
+                    </div>
+                  )}
+
+                  {!isFilterExpanded && activeFilterCount > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 px-4 py-3">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                        Đang chọn:
+                      </span>
+                      {selectedCategories.map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => handleToggleCategory(cat)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-700"
+                        >
+                          <span>{cat}</span>
+                          <X className="h-3 w-3" />
+                        </button>
+                      ))}
+                      {selectedTags.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => handleToggleTag(tag)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-600"
+                        >
+                          <span>{tag}</span>
+                          <X className="h-3 w-3" />
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedCategories([]);
+                          setSelectedTags([]);
+                        }}
+                        className="ml-1 text-xs font-semibold text-rose-600 hover:text-rose-700"
+                      >
+                        Xóa tất cả
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Custom Multi-Tag Exam Builder Bar */}
+                  {activeFilterCount > 0 && (
+                    <div className="border-t border-slate-200/80 bg-blue-50/60 p-4 sm:p-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <SlidersHorizontal className="h-4 w-4 text-blue-700" />
+                          <span className="text-sm font-bold text-slate-900">
+                            Thi thử theo {selectedCategories.length + selectedTags.length} mục/thẻ đã chọn
+                          </span>
+                        </div>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                            customFilteredPool.length > 0
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-rose-100 text-rose-700'
+                          }`}
+                        >
+                          Khớp {customFilteredPool.length} câu hỏi
+                        </span>
+                      </div>
+
+                      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                            Số câu hỏi
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={Math.max(1, customFilteredPool.length)}
+                            value={Math.min(
+                              customQuestionCount,
+                              Math.max(1, customFilteredPool.length)
+                            )}
+                            onChange={(e) =>
+                              setCustomQuestionCount(
+                                Math.max(1, Number(e.target.value) || 1)
+                              )
+                            }
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 focus:border-blue-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                            Thời gian (phút)
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={180}
+                            value={customDurationMinutes}
+                            onChange={(e) =>
+                              setCustomDurationMinutes(
+                                Math.max(1, Number(e.target.value) || 1)
+                              )
+                            }
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 focus:border-blue-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                            Điểm đạt (%)
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={100}
+                            value={customPassPercent}
+                            onChange={(e) =>
+                              setCustomPassPercent(
+                                Math.min(
+                                  100,
+                                  Math.max(1, Number(e.target.value) || 1)
+                                )
+                              )
+                            }
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 focus:border-blue-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs text-slate-600">
+                          Đề thi sẽ lấy ngẫu nhiên tối đa{' '}
+                          <strong>
+                            {Math.min(
+                              customQuestionCount,
+                              customFilteredPool.length
+                            )}
+                          </strong>{' '}
+                          câu từ các nhóm/thẻ đã chọn.
+                        </span>
+                        <button
+                          type="button"
+                          disabled={customFilteredPool.length === 0}
+                          onClick={handleStartCustomExamPreview}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300 sm:text-sm"
+                        >
+                          <span>Tạo đề thi thử theo mục đã chọn</span>
+                          <ArrowRight className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <CustomBlocksRenderer
                 blocks={siteContent.customBlocks}
                 placement="exam_top"
               />
+
+              {siteContent.examSelectNote && (
+                <div
+                  style={frostedStyle}
+                  className="evn-orbit-card evn-orbit-blue evn-orbit-sm flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm leading-relaxed text-slate-700 shadow-xs backdrop-blur-md"
+                >
+                  <span aria-hidden="true" className="evn-orbit-ring" />
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+                  <div className="whitespace-pre-line">
+                    {siteContent.examSelectNote}
+                  </div>
+                </div>
+              )}
 
               {activeConfigs.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-slate-300 bg-white/90 p-12 text-center backdrop-blur-md">
@@ -334,17 +684,19 @@ export function ExamFlow({
                     return (
                       <div
                         key={config.id}
-                        className={`group relative overflow-hidden rounded-3xl border border-white/90 bg-white/92 p-5 shadow-[0_14px_36px_-14px_rgba(15,23,42,0.14)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1 sm:p-6 ${theme.hoverBorder}`}
+                        className={`evn-orbit-card ${theme.orbitClass} group relative rounded-3xl border bg-white/92 p-5 shadow-[0_14px_36px_-14px_rgba(15,23,42,0.16)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1 sm:p-6 ${theme.hoverBorder}`}
                       >
-                        <div
-                          className={`absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b ${theme.accentBar}`}
-                        />
+                        <span aria-hidden="true" className="evn-orbit-ring" />
                         <div
                           aria-hidden="true"
-                          className={`pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full blur-2xl transition-transform duration-300 group-hover:scale-125 ${theme.cornerGlow}`}
-                        />
+                          className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+                        >
+                          <div
+                            className={`absolute -right-10 -top-10 h-28 w-28 rounded-full blur-2xl transition-transform duration-300 group-hover:scale-125 ${theme.cornerGlow}`}
+                          />
+                        </div>
 
-                        <div className="relative pl-2">
+                        <div className="relative">
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="flex items-start gap-3.5">
                               <div
@@ -362,6 +714,11 @@ export function ExamFlow({
                                   >
                                     {theme.label}
                                   </span>
+                                  {config.tracks && config.tracks.length > 0 && (
+                                    <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                                      {config.tracks.length} đội thi
+                                    </span>
+                                  )}
                                 </div>
                                 <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-slate-600">
                                   {config.description ||
@@ -427,21 +784,242 @@ export function ExamFlow({
     );
   }
 
+  // ==================== STAGE 1.5: SELECT TEAM TRACK ====================
+  if (stage === 'track' && parentConfigForTrack && parentConfigForTrack.tracks) {
+    const parentTheme = getExamTheme(parentConfigForTrack.name);
+    const ParentIcon = parentTheme.Icon;
+
+    return (
+      <div className="relative flex-1 overflow-x-clip">
+        {showScenicBg && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 z-0 bg-cover bg-right-bottom bg-no-repeat"
+            style={{ backgroundImage: 'url("/images/bg-exam-select.jpg")' }}
+          />
+        )}
+
+        <div className="relative z-10 mx-auto max-w-5xl px-4 pt-6 pb-24 sm:px-6 sm:pt-10 sm:pb-32">
+          <button
+            type="button"
+            onClick={() => {
+              setParentConfigForTrack(null);
+              setStage('select');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/85 bg-white/90 px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-xs backdrop-blur-md hover:bg-white"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Chọn hình thức thi khác</span>
+          </button>
+
+          <div
+            style={frostedStyle}
+            className={`evn-orbit-card ${parentTheme.orbitClass} mt-4 rounded-3xl border shadow-sm backdrop-blur-md`}
+          >
+            <span aria-hidden="true" className="evn-orbit-ring" />
+            <div
+              className={`rounded-t-[inherit] bg-gradient-to-r px-6 py-5 text-white sm:px-8 ${parentTheme.bannerGradient}`}
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white ring-1 ring-white/25">
+                  <ParentIcon className="h-6 w-6" />
+                </div>
+                <div>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-white/80">
+                    {parentConfigForTrack.name}
+                  </div>
+                  <h1 className="text-xl font-extrabold sm:text-2xl">
+                    Chọn đội thi của bạn
+                  </h1>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-7">
+              {parentConfigForTrack.tracks.map((track, idx) => {
+                const merged = mergeExamConfigWithTrack(
+                  parentConfigForTrack,
+                  track
+                );
+                const matchingPool = getMatchingQuestionsForConfig(
+                  questions,
+                  merged
+                );
+                const actualCount =
+                  merged.sections && merged.sections.length > 0
+                    ? merged.sections.reduce((sum, sec) => {
+                        const secPool = getMatchingQuestionsForConfig(
+                          questions,
+                          sec
+                        );
+                        const secReq = resolveSectionQuestionCount(
+                          sec,
+                          merged.questionCount
+                        );
+                        return sum + Math.min(secReq, secPool.length);
+                      }, 0)
+                    : Math.min(merged.questionCount, matchingPool.length);
+                const isHotline =
+                  track.name.toLowerCase().includes('điện nóng') ||
+                  track.sourceCategories.some(
+                    (c) => c.toLowerCase() === 'hotline'
+                  );
+
+                return (
+                  <div
+                    key={track.id}
+                    className={`evn-orbit-card ${
+                      isHotline ? 'evn-orbit-amber' : 'evn-orbit-blue'
+                    } evn-orbit-sm group flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-xs transition-all duration-200 hover:-translate-y-1 hover:shadow-md`}
+                  >
+                    <span aria-hidden="true" className="evn-orbit-ring" />
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-sm font-extrabold text-white ${
+                            isHotline ? 'bg-amber-600' : 'bg-blue-700'
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                            matchingPool.length > 0
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'bg-rose-50 text-rose-700'
+                          }`}
+                        >
+                          {matchingPool.length} câu khả dụng
+                        </span>
+                      </div>
+
+                      <h2 className="mt-4 text-lg font-extrabold text-slate-900">
+                        {track.name}
+                      </h2>
+                      {track.description && (
+                        <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                          {track.description}
+                        </p>
+                      )}
+
+                      {merged.sections && merged.sections.length > 0 && (
+                        <div className="mt-3 space-y-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 text-xs">
+                          {merged.sections.map((sec, sIdx) => {
+                            const secReq = resolveSectionQuestionCount(
+                              sec,
+                              merged.questionCount
+                            );
+                            const secAvail = getMatchingQuestionsForConfig(
+                              questions,
+                              sec
+                            ).length;
+                            return (
+                              <div
+                                key={sec.id}
+                                className="flex items-center justify-between gap-2 text-slate-700"
+                              >
+                                <span className="truncate font-semibold">
+                                  {sec.title}
+                                </span>
+                                <span
+                                  className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold ${
+                                    sIdx === 0
+                                      ? 'bg-amber-100 text-amber-900'
+                                      : 'bg-blue-100 text-blue-900'
+                                  }`}
+                                >
+                                  {Math.min(secReq, secAvail)} câu
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
+                        <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-700">
+                          Số câu: <strong className="text-slate-900">{actualCount}</strong>
+                        </span>
+                        <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-700">
+                          Thời gian:{' '}
+                          <strong className="text-slate-900">
+                            {merged.durationMinutes} phút
+                          </strong>
+                        </span>
+                        <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-emerald-800">
+                          Đạt:{' '}
+                          <strong>
+                            {merged.passRuleType === 'percent'
+                              ? `${merged.passValue}%`
+                              : `${merged.passValue} câu`}
+                          </strong>
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={matchingPool.length === 0}
+                      onClick={() => {
+                        setSelectedConfig(merged);
+                        setStage('preview');
+                      }}
+                      className={`mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white shadow-xs transition-colors disabled:cursor-not-allowed disabled:bg-slate-300 ${
+                        isHotline
+                          ? 'bg-amber-600 hover:bg-amber-700'
+                          : 'bg-blue-700 hover:bg-blue-800'
+                      }`}
+                    >
+                      <span>
+                        {matchingPool.length === 0
+                          ? 'Chưa có câu hỏi phù hợp'
+                          : 'Chọn đội này'}
+                      </span>
+                      {matchingPool.length > 0 && (
+                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // ==================== STAGE 2: PRE-EXAM PREVIEW ====================
   if (stage === 'preview' && selectedConfig) {
     const matchingPool = getMatchingQuestionsForConfig(
       questions,
       selectedConfig
     );
-    const actualQuestionCount = Math.min(
-      selectedConfig.questionCount,
-      matchingPool.length
-    );
+    const sectionSummaries = (selectedConfig.sections ?? []).map((sec) => {
+      const secPool = getMatchingQuestionsForConfig(questions, sec);
+      const requested = resolveSectionQuestionCount(
+        sec,
+        selectedConfig.questionCount
+      );
+      return {
+        section: sec,
+        requested,
+        available: secPool.length,
+        actual: Math.min(requested, secPool.length),
+      };
+    });
+    const actualQuestionCount =
+      sectionSummaries.length > 0
+        ? sectionSummaries.reduce((sum, item) => sum + item.actual, 0)
+        : Math.min(selectedConfig.questionCount, matchingPool.length);
     const requiredCorrect = getRequiredCorrectCount(
       selectedConfig,
       actualQuestionCount
     );
-    const hasShortage = matchingPool.length < selectedConfig.questionCount;
+    const hasShortage =
+      sectionSummaries.length > 0
+        ? sectionSummaries.some((item) => item.available < item.requested)
+        : matchingPool.length < selectedConfig.questionCount;
     const theme = getExamTheme(selectedConfig.name);
     const ThemeIcon = theme.Icon;
 
@@ -458,16 +1036,27 @@ export function ExamFlow({
         <div className="relative z-10 mx-auto max-w-3xl px-4 pt-6 pb-24 sm:px-6 sm:pt-10 sm:pb-32">
           <button
             type="button"
-            onClick={() => setStage('select')}
+            onClick={() =>
+              setStage(
+                parentConfigForTrack && parentConfigForTrack.tracks?.length
+                  ? 'track'
+                  : 'select'
+              )
+            }
             className="inline-flex items-center gap-1.5 rounded-xl border border-white/85 bg-white/90 px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-xs backdrop-blur-md hover:bg-white"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span>Chọn hình thức khác</span>
+            <span>
+              {parentConfigForTrack ? 'Chọn lại đội thi' : 'Chọn hình thức khác'}
+            </span>
           </button>
 
-          <div className="mt-4 overflow-hidden rounded-3xl border border-white/90 bg-white/94 shadow-[0_20px_50px_-16px_rgba(15,23,42,0.18)] backdrop-blur-md">
+          <div
+            className={`evn-orbit-card ${theme.orbitClass} mt-4 rounded-3xl border bg-white/94 shadow-[0_20px_50px_-16px_rgba(15,23,42,0.18)] backdrop-blur-md`}
+          >
+            <span aria-hidden="true" className="evn-orbit-ring" />
             <div
-              className={`relative overflow-hidden bg-gradient-to-r px-6 py-7 text-white sm:px-8 ${theme.bannerGradient}`}
+              className={`relative overflow-hidden rounded-t-[inherit] bg-gradient-to-r px-6 py-7 text-white sm:px-8 ${theme.bannerGradient}`}
             >
               <div
                 aria-hidden="true"
@@ -477,7 +1066,7 @@ export function ExamFlow({
                 <div>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold tracking-wide uppercase backdrop-blur-xs">
                     <ThemeIcon className="h-3.5 w-3.5" />
-                    <span>Thông tin bài thi</span>
+                    <span>{siteContent.examPreviewBadge}</span>
                   </span>
                   <h1 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">
                     {selectedConfig.name}
@@ -496,7 +1085,8 @@ export function ExamFlow({
 
             <div className="p-6 sm:p-8">
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4">
+                <div className="evn-orbit-card evn-orbit-blue evn-orbit-sm rounded-2xl border bg-slate-50/90 p-4">
+                  <span aria-hidden="true" className="evn-orbit-ring" />
                   <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                     Số lượng câu hỏi
                   </div>
@@ -508,7 +1098,8 @@ export function ExamFlow({
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4">
+                <div className="evn-orbit-card evn-orbit-blue evn-orbit-sm rounded-2xl border bg-slate-50/90 p-4">
+                  <span aria-hidden="true" className="evn-orbit-ring" />
                   <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                     Thời gian làm bài
                   </div>
@@ -520,7 +1111,8 @@ export function ExamFlow({
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4">
+                <div className="evn-orbit-card evn-orbit-emerald evn-orbit-sm rounded-2xl border bg-emerald-50/80 p-4">
+                  <span aria-hidden="true" className="evn-orbit-ring" />
                   <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
                     Mức điểm đạt yêu cầu
                   </div>
@@ -536,34 +1128,76 @@ export function ExamFlow({
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4">
+                <div className="evn-orbit-card evn-orbit-blue evn-orbit-sm rounded-2xl border bg-slate-50/90 p-4">
+                  <span aria-hidden="true" className="evn-orbit-ring" />
                   <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                     Nguồn đề thi
                   </div>
                   <div className="mt-1 text-sm font-bold text-slate-900">
-                    {selectedConfig.sourceType === 'all'
-                      ? 'Toàn bộ ngân hàng câu hỏi'
-                      : 'Lọc theo nhóm / thẻ chuyên môn'}
+                    {sectionSummaries.length > 0
+                      ? `Cấu trúc ${sectionSummaries.length} phần thi`
+                      : selectedConfig.categoryQuotas &&
+                          selectedConfig.categoryQuotas.length > 0
+                        ? 'Phân bổ theo nhóm kiến thức'
+                        : selectedConfig.sourceType === 'all'
+                          ? 'Toàn bộ ngân hàng câu hỏi'
+                          : 'Lọc theo nhóm / thẻ chuyên môn'}
                   </div>
-                  {selectedConfig.sourceType === 'filtered' && (
+                  {sectionSummaries.length > 0 ? (
+                    <div className="mt-2 space-y-1.5">
+                      {sectionSummaries.map((item, sIdx) => (
+                        <div
+                          key={item.section.id}
+                          className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg bg-white/90 px-2.5 py-1.5 text-xs border border-slate-200/80"
+                        >
+                          <span className="font-semibold text-slate-800">
+                            {item.section.title}
+                          </span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${
+                              sIdx === 0
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-blue-100 text-blue-800'
+                            }`}
+                          >
+                            {item.actual} câu (có {item.available})
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : selectedConfig.categoryQuotas &&
+                  selectedConfig.categoryQuotas.length > 0 ? (
                     <div className="mt-1.5 flex flex-wrap gap-1">
-                      {selectedConfig.sourceCategories.map((c) => (
+                      {selectedConfig.categoryQuotas.map((q) => (
                         <span
-                          key={c}
+                          key={q.category}
                           className="rounded-md bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-800"
                         >
-                          {c}
-                        </span>
-                      ))}
-                      {selectedConfig.sourceTags.map((t) => (
-                        <span
-                          key={t}
-                          className="rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800"
-                        >
-                          {t}
+                          {q.category}: {q.count} câu
                         </span>
                       ))}
                     </div>
+                  ) : (
+                    selectedConfig.sourceType === 'filtered' && (
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {selectedConfig.sourceCategories.map((c) => (
+                          <span
+                            key={c}
+                            className="rounded-md bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-800"
+                          >
+                            {c}
+                          </span>
+                        ))}
+                        {selectedConfig.sourceTags.map((t) => (
+                          <span
+                            key={t}
+                            className="rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800"
+                          >
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    )
                   )}
                 </div>
               </div>
@@ -579,23 +1213,35 @@ export function ExamFlow({
                 </div>
               )}
 
-              <div className="mt-6 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-sm text-slate-700">
-                <p className="font-bold text-blue-900">Lưu ý khi làm bài:</p>
-                <ul className="mt-1.5 list-inside list-disc space-y-1 text-slate-600">
-                  <li>Thứ tự câu hỏi và các đáp án A/B/C/D được xáo trộn tự động.</li>
-                  <li>
-                    Đáp án đúng sẽ được ẩn trong suốt quá trình thi và hiển thị ngay sau khi nộp bài.
-                  </li>
-                  <li>
-                    Bạn có thể nhấn <strong>Đánh dấu xem lại</strong> để tô vàng những câu chưa chắc chắn.
-                  </li>
-                </ul>
-              </div>
+              {(siteContent.examPreviewNoteTitle ||
+                siteContent.examPreviewNotes.length > 0) && (
+                <div className="mt-6 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-sm text-slate-700">
+                  {siteContent.examPreviewNoteTitle && (
+                    <p className="font-bold text-blue-900">
+                      {siteContent.examPreviewNoteTitle}
+                    </p>
+                  )}
+                  {siteContent.examPreviewNotes.length > 0 && (
+                    <ul className="mt-1.5 list-inside list-disc space-y-1 text-slate-600">
+                      {siteContent.examPreviewNotes.map((note, idx) => (
+                        <li key={idx}>{note}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
 
               <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                 <button
                   type="button"
-                  onClick={() => setStage('select')}
+                  onClick={() =>
+                    setStage(
+                      parentConfigForTrack &&
+                        parentConfigForTrack.tracks?.length
+                        ? 'track'
+                        : 'select'
+                    )
+                  }
                   className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Quay lại
@@ -607,7 +1253,7 @@ export function ExamFlow({
                   className={`inline-flex items-center justify-center gap-2 rounded-xl px-7 py-3 text-base font-bold text-white shadow-md transition-all disabled:opacity-50 ${theme.ctaBg}`}
                 >
                   <Play className="h-5 w-5 fill-current" />
-                  Bắt đầu thi
+                  {siteContent.examStartButtonText || 'Bắt đầu thi'}
                 </button>
               </div>
             </div>
@@ -647,7 +1293,10 @@ export function ExamFlow({
 
         <div className="relative z-10 mx-auto max-w-6xl px-4 pt-5 pb-24 sm:px-6 sm:pt-7 sm:pb-28">
           {/* Sticky Exam Status Header */}
-          <div className="sticky top-18 z-20 overflow-hidden rounded-2xl border border-white/85 bg-white/92 shadow-[0_12px_34px_-14px_rgba(15,23,42,0.16)] backdrop-blur-md">
+          <div
+            className={`evn-orbit-card ${theme.orbitClass} evn-orbit-sm sticky top-18 z-20 rounded-2xl border bg-white/92 shadow-[0_12px_34px_-14px_rgba(15,23,42,0.16)] backdrop-blur-md`}
+          >
+            <span aria-hidden="true" className="evn-orbit-ring" />
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
               <div>
                 <div className="flex items-center gap-2">
@@ -692,7 +1341,7 @@ export function ExamFlow({
                 </button>
               </div>
             </div>
-            <div className="h-1 w-full bg-slate-100">
+            <div className="h-1 w-full overflow-hidden rounded-b-[inherit] bg-slate-100">
               <div
                 className={`h-full bg-gradient-to-r transition-all duration-300 ${theme.accentBar}`}
                 style={{ width: `${progressPercent}%` }}
@@ -705,15 +1354,26 @@ export function ExamFlow({
             {/* Question Card */}
             <div className="lg:col-span-8">
               {currentItem && (
-                <div className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/94 p-5 shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md sm:p-7">
-                  <div
-                    className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${theme.accentBar}`}
-                  />
+                <div
+                  className={`evn-orbit-card ${theme.orbitClass} relative rounded-3xl border bg-white/94 p-5 shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md sm:p-7`}
+                >
+                  <span aria-hidden="true" className="evn-orbit-ring" />
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
                         Câu {currentIndex + 1} / {examQuestions.length}
                       </span>
+                      {currentItem.sectionTitle && (
+                        <span
+                          className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
+                            currentItem.sectionId === 'part-hotline'
+                              ? 'bg-amber-100 text-amber-900'
+                              : 'bg-blue-100 text-blue-900'
+                          }`}
+                        >
+                          {currentItem.sectionTitle}
+                        </span>
+                      )}
                       <span
                         title={currentCats.join(', ')}
                         className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600"
@@ -748,7 +1408,9 @@ export function ExamFlow({
                     </button>
                   </div>
 
-                  <h2 className="mt-5 text-lg font-semibold leading-relaxed text-slate-900 sm:text-xl">
+                  <h2
+                    className={`mt-5 font-semibold leading-relaxed text-slate-900 ${fontClasses.stem}`}
+                  >
                     {currentItem.originalQuestion.content}
                   </h2>
 
@@ -792,7 +1454,9 @@ export function ExamFlow({
                           >
                             {opt.key}
                           </span>
-                          <span className="flex-1 text-base leading-relaxed font-medium">
+                          <span
+                            className={`flex-1 leading-relaxed font-medium ${fontClasses.option}`}
+                          >
                             {stripLeadingOptionLabel(opt.text)}
                           </span>
                         </button>
@@ -841,7 +1505,8 @@ export function ExamFlow({
 
             {/* Exam Navigator Sidebar */}
             <div className="lg:col-span-4">
-              <div className="sticky top-42 rounded-3xl border border-white/90 bg-white/92 p-5 shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md">
+              <div className="evn-orbit-card evn-orbit-spectrum sticky top-42 rounded-3xl border bg-white/92 p-5 shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md">
+              <span aria-hidden="true" className="evn-orbit-ring" />
               <h3 className="text-sm font-bold uppercase tracking-wide text-slate-800">
                 Bảng điều hướng câu hỏi
               </h3>
@@ -862,43 +1527,129 @@ export function ExamFlow({
                 </div>
               </div>
 
-              <div className="mt-4 grid grid-cols-5 gap-2 sm:grid-cols-8 lg:grid-cols-5">
-                {examQuestions.map((item, idx) => {
-                  const qId = item.originalQuestion.id;
-                  const isAnswered = answers[qId] !== undefined;
-                  const isFlagged = flaggedIds.includes(qId);
-                  const isCurrent = idx === currentIndex;
+              {examQuestions.some((item) => item.sectionId) ? (
+                <div className="mt-4 space-y-4">
+                  {Array.from(
+                    new Map(
+                      examQuestions.map((item) => [
+                        item.sectionId ?? 'default',
+                        item.sectionTitle ?? 'Câu hỏi',
+                      ])
+                    ).entries()
+                  ).map(([secId, secTitle]) => {
+                    const secItems = examQuestions
+                      .map((item, idx) => ({ item, idx }))
+                      .filter(
+                        ({ item }) => (item.sectionId ?? 'default') === secId
+                      );
 
-                  let btnClass =
-                    'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100';
-                  if (isFlagged) {
-                    btnClass =
-                      'border-amber-500 bg-amber-400 text-slate-950 font-extrabold';
-                  } else if (isAnswered) {
-                    btnClass =
-                      'border-emerald-600 bg-emerald-600 text-white';
-                  }
+                    return (
+                      <div key={secId} className="space-y-2">
+                        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1">
+                          <span
+                            className={`text-xs font-bold ${
+                              secId === 'part-hotline'
+                                ? 'text-amber-800'
+                                : 'text-blue-800'
+                            }`}
+                          >
+                            {secTitle}
+                          </span>
+                          <span className="text-[11px] font-semibold text-slate-500">
+                            {secItems.length} câu
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-5 gap-2 sm:grid-cols-8 lg:grid-cols-5">
+                          {secItems.map(({ item, idx }) => {
+                            const qId = item.originalQuestion.id;
+                            const isAnswered = answers[qId] !== undefined;
+                            const isFlagged = flaggedIds.includes(qId);
+                            const isCurrent = idx === currentIndex;
 
-                  return (
-                    <button
-                      key={qId}
-                      type="button"
-                      onClick={() => setCurrentIndex(idx)}
-                      className={`relative flex h-10 items-center justify-center rounded-lg border text-sm font-bold transition-all ${btnClass} ${
-                        isCurrent ? 'ring-2 ring-blue-600 ring-offset-2' : ''
-                      }`}
-                    >
-                      {idx + 1}
-                      {isFlagged && isAnswered && (
-                        <span
-                          className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-white bg-emerald-600"
-                          title="Đã chọn đáp án & đánh dấu xem lại"
-                        />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+                            let btnClass =
+                              'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100';
+                            if (isFlagged) {
+                              btnClass =
+                                'border-amber-500 bg-amber-400 text-slate-950 font-extrabold';
+                            } else if (isAnswered) {
+                              btnClass =
+                                'border-emerald-600 bg-emerald-600 text-white';
+                            }
+
+                            return (
+                              <button
+                                key={qId}
+                                type="button"
+                                onClick={() => setCurrentIndex(idx)}
+                                className={`relative flex h-10 items-center justify-center rounded-lg border text-sm font-bold transition-all ${btnClass} ${
+                                  isCurrent
+                                    ? 'ring-2 ring-blue-600 ring-offset-2'
+                                    : ''
+                                }`}
+                              >
+                                {idx + 1}
+                                {isFlagged && isAnswered && (
+                                  <span
+                                    className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-white bg-emerald-600"
+                                    title="Đã chọn đáp án & đánh dấu xem lại"
+                                  />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="mt-4 grid grid-cols-5 gap-2 sm:grid-cols-8 lg:grid-cols-5">
+                  {examQuestions.map((item, idx) => {
+                    const qId = item.originalQuestion.id;
+                    const isAnswered = answers[qId] !== undefined;
+                    const isFlagged = flaggedIds.includes(qId);
+                    const isCurrent = idx === currentIndex;
+
+                    let btnClass =
+                      'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100';
+                    if (isFlagged) {
+                      btnClass =
+                        'border-amber-500 bg-amber-400 text-slate-950 font-extrabold';
+                    } else if (isAnswered) {
+                      btnClass =
+                        'border-emerald-600 bg-emerald-600 text-white';
+                    }
+
+                    return (
+                      <button
+                        key={qId}
+                        type="button"
+                        onClick={() => setCurrentIndex(idx)}
+                        className={`relative flex h-10 items-center justify-center rounded-lg border text-sm font-bold transition-all ${btnClass} ${
+                          isCurrent ? 'ring-2 ring-blue-600 ring-offset-2' : ''
+                        }`}
+                      >
+                        {idx + 1}
+                        {isFlagged && isAnswered && (
+                          <span
+                            className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-white bg-emerald-600"
+                            title="Đã chọn đáp án & đánh dấu xem lại"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {siteContent.examActiveNote && (
+                <div className="mt-4 flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50/80 p-3 text-xs leading-relaxed text-slate-700">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600" />
+                  <div className="whitespace-pre-line">
+                    {siteContent.examActiveNote}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -906,7 +1657,8 @@ export function ExamFlow({
         {/* Submit Confirmation Modal */}
         {showSubmitConfirm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-            <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <div className="evn-orbit-card evn-orbit-amber w-full max-w-md rounded-2xl border bg-white p-6 shadow-xl">
+              <span aria-hidden="true" className="evn-orbit-ring" />
               <div className="flex items-center gap-3">
                 <div className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-50 text-amber-600">
                   <HelpCircle className="h-6 w-6" />
@@ -1012,9 +1764,14 @@ export function ExamFlow({
 
         <div className="relative z-10 mx-auto max-w-5xl px-4 pt-8 pb-24 sm:px-6 sm:pt-10 sm:pb-28">
           {/* Summary Card */}
-          <div className="overflow-hidden rounded-3xl border border-white/90 bg-white/94 shadow-md backdrop-blur-md">
           <div
-            className={`px-6 py-7 text-white sm:px-8 ${
+            className={`evn-orbit-card ${
+              result.passed ? 'evn-orbit-emerald' : 'evn-orbit-rose'
+            } rounded-3xl border bg-white/94 shadow-md backdrop-blur-md`}
+          >
+            <span aria-hidden="true" className="evn-orbit-ring" />
+          <div
+            className={`rounded-t-[inherit] px-6 py-7 text-white sm:px-8 ${
               result.passed
                 ? 'bg-gradient-to-r from-emerald-600 to-teal-700'
                 : 'bg-gradient-to-r from-rose-600 to-red-700'
@@ -1029,7 +1786,9 @@ export function ExamFlow({
                   </span>
                 </div>
                 <h1 className="mt-3 text-2xl font-extrabold sm:text-3xl">
-                  {result.passed ? 'CHÚC MỪNG: ĐẠT YÊU CẦU' : 'KẾT QUẢ: KHÔNG ĐẠT'}
+                  {result.passed
+                    ? siteContent.examPassTitle
+                    : siteContent.examFailTitle}
                 </h1>
                 <p className="mt-1 text-sm text-white/90">{result.config.name}</p>
               </div>
@@ -1082,8 +1841,49 @@ export function ExamFlow({
             </div>
           </div>
 
+          {/* Section Breakdown (for 2-part Hotline exams) */}
+          {result.questions.some((q) => q.sectionId) && (
+            <div className="grid gap-3 border-b border-slate-200 bg-slate-50/60 px-6 py-3.5 sm:grid-cols-2">
+              {Array.from(
+                new Map(
+                  result.questions.map((q) => [
+                    q.sectionId ?? 'default',
+                    q.sectionTitle ?? 'Phần thi',
+                  ])
+                ).entries()
+              ).map(([secId, secTitle]) => {
+                const secQs = result.questions.filter(
+                  (q) => (q.sectionId ?? 'default') === secId
+                );
+                const secCorrect = secQs.filter(
+                  (q) =>
+                    result.answers[q.originalQuestion.id] ===
+                    q.correctDisplayKey
+                ).length;
+
+                return (
+                  <div
+                    key={secId}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-xs sm:text-sm"
+                  >
+                    <span className="font-bold text-slate-800">{secTitle}</span>
+                    <span
+                      className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-extrabold ${
+                        secId === 'part-hotline'
+                          ? 'bg-amber-100 text-amber-900'
+                          : 'bg-blue-100 text-blue-900'
+                      }`}
+                    >
+                      Đúng {secCorrect}/{secQs.length} câu
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {/* Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 px-6 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-[inherit] bg-slate-50 px-6 py-4">
             <button
               type="button"
               onClick={() => setStage('select')}
@@ -1102,6 +1902,19 @@ export function ExamFlow({
             </button>
           </div>
         </div>
+
+        {siteContent.examResultNote && (
+          <div
+            style={frostedStyle}
+            className="evn-orbit-card evn-orbit-blue evn-orbit-sm mt-5 flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm leading-relaxed text-slate-700 shadow-xs backdrop-blur-md"
+          >
+            <span aria-hidden="true" className="evn-orbit-ring" />
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+            <div className="whitespace-pre-line">
+              {siteContent.examResultNote}
+            </div>
+          </div>
+        )}
 
         {/* Detailed Question Review */}
         <div className="mt-8">
@@ -1155,13 +1968,31 @@ export function ExamFlow({
                 return (
                   <div
                     key={q.id}
-                    className="rounded-2xl border border-white/90 bg-white/94 p-5 shadow-xs backdrop-blur-md sm:p-6"
+                    className={`evn-orbit-card ${
+                      isCorrect
+                        ? 'evn-orbit-emerald'
+                        : userAns === undefined
+                          ? 'evn-orbit-amber'
+                          : 'evn-orbit-rose'
+                    } evn-orbit-sm rounded-2xl border bg-white/94 p-5 shadow-xs backdrop-blur-md sm:p-6`}
                   >
+                    <span aria-hidden="true" className="evn-orbit-ring" />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
                           Câu {idx + 1}
                         </span>
+                        {item.sectionTitle && (
+                          <span
+                            className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
+                              item.sectionId === 'part-hotline'
+                                ? 'bg-amber-100 text-amber-900'
+                                : 'bg-blue-100 text-blue-900'
+                            }`}
+                          >
+                            {item.sectionTitle}
+                          </span>
+                        )}
                         {isCorrect ? (
                           <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
                             <CheckCircle2 className="h-3.5 w-3.5" />
@@ -1212,7 +2043,7 @@ export function ExamFlow({
                           'border-slate-200 bg-slate-50/70 text-slate-700';
                         if (isOptCorrect) {
                           optClass =
-                            'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold';
+                            'border-[#8B5A2B] bg-[#F7EFE6] text-[#4A2C11] font-semibold';
                         } else if (isOptUser && !isOptCorrect) {
                           optClass =
                             'border-rose-400 bg-rose-50 text-rose-950';
@@ -1228,7 +2059,7 @@ export function ExamFlow({
                               {stripLeadingOptionLabel(opt.text)}
                             </span>
                             {isOptCorrect && (
-                              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7A4B22]" />
                             )}
                             {isOptUser && !isOptCorrect && (
                               <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />

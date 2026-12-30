@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { OptionKey, Question, SiteContentConfig } from '../../types/quiz';
 import {
+  computeTaxonomyCounts,
   extractUniqueCategoriesAndTags,
   getQuestionCategories,
   shuffleArray,
@@ -26,9 +27,12 @@ import {
   matchesSelectedTagsCumulative,
 } from '../../utils/levelExpander';
 import { shouldRenderScenicBackground } from '../../utils/backgroundScene';
+import { getFrostedCardStyle, getQuestionFontClasses } from '../../utils/theme';
 import { CustomBlocksRenderer } from './CustomBlocksRenderer';
+import { TaxonomyFilterPanel } from './TaxonomyFilterPanel';
 
 interface PracticeViewProps {
+  mode?: 'practice' | 'study';
   questions: Question[];
   categories: string[];
   tags: string[];
@@ -213,12 +217,17 @@ function HighlightText({ text, query }: { text: string; query: string }) {
 }
 
 export function PracticeView({
+  mode = 'practice',
   questions,
   categories: managedCategories,
   tags: managedTags,
   siteContent,
   onBackHome,
 }: PracticeViewProps) {
+  const isStudyMode = mode === 'study';
+  const activeSearchNote = isStudyMode
+    ? siteContent.studySearchNote
+    : siteContent.practiceSearchNote;
   const { categories: questionCategories, tags: questionTags } = useMemo(
     () => extractUniqueCategoriesAndTags(questions),
     [questions]
@@ -246,45 +255,18 @@ export function PracticeView({
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [manualNavPage, setManualNavPage] = useState<number | null>(null);
   const [isFilterExpanded, setIsFilterExpanded] = useState<boolean>(false);
+  const [showSearchAnswers, setShowSearchAnswers] = useState<boolean>(true);
   const [selectedAnswers, setSelectedAnswers] = useState<
     Record<string, OptionKey>
   >({});
 
   const hasSearchQuery = searchQuery.trim().length > 0;
 
-  const cumulativeCategoryCounts = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const cat of categories) {
-      let total = 0;
-      for (const q of questions) {
-        if (
-          matchesSelectedCategoriesCumulative(
-            getQuestionCategories(q),
-            [cat],
-            'any'
-          )
-        ) {
-          total += 1;
-        }
-      }
-      map.set(cat, total);
-    }
-    return map;
-  }, [categories, questions]);
-
-  const cumulativeTagCounts = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const tag of tags) {
-      let total = 0;
-      for (const q of questions) {
-        if (matchesSelectedTagsCumulative(q, [tag], 'any')) {
-          total += 1;
-        }
-      }
-      map.set(tag, total);
-    }
-    return map;
-  }, [tags, questions]);
+  const { categoryCounts: cumulativeCategoryCounts, tagCounts: cumulativeTagCounts } =
+    useMemo(
+      () => computeTaxonomyCounts(questions, categories, tags),
+      [questions, categories, tags]
+    );
 
   const filteredQuestions = useMemo(() => {
     const base = questions.filter((q) => {
@@ -394,6 +376,8 @@ export function PracticeView({
       : 0;
 
   const showScenicBg = shouldRenderScenicBackground(siteContent);
+  const frostedStyle = getFrostedCardStyle(siteContent.cardOpacity);
+  const fontClasses = getQuestionFontClasses(siteContent.questionFontScale);
   const activeFilterCount = selectedCategories.length + selectedTags.length;
 
   return (
@@ -401,27 +385,35 @@ export function PracticeView({
       {showScenicBg && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-0 bg-cover bg-bottom bg-no-repeat"
-          style={{ backgroundImage: 'url("/images/bg-practice.jpg")' }}
+          className="pointer-events-none fixed inset-0 z-0 bg-cover bg-right-bottom bg-no-repeat"
+          style={{ backgroundImage: 'url("/images/bg-practice.jpg?v=2")' }}
         />
       )}
 
-      <div className="relative z-10 mx-auto max-w-6xl px-4 pt-5 pb-24 sm:px-6 sm:pt-7 sm:pb-32">
+      <div
+        className={`relative z-10 mx-auto px-4 pt-5 pb-24 transition-all sm:px-6 sm:pt-7 sm:pb-32 ${
+          hasSearchQuery ? 'max-w-7xl' : 'max-w-6xl'
+        }`}
+      >
         {/* Illustrated Top Banner + Search & Progress */}
         <div
-          className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/90 shadow-[0_16px_42px_-16px_rgba(30,64,175,0.18)] backdrop-blur-md"
+          className={`evn-orbit-card ${isStudyMode ? 'evn-orbit-emerald' : 'evn-orbit-blue'} relative rounded-3xl border bg-gradient-to-b from-[#DDF0F9] via-[#EDF5EE] to-[#FDF7E7] shadow-[0_16px_42px_-16px_rgba(30,64,175,0.18)] backdrop-blur-md`}
         >
+          <span aria-hidden="true" className="evn-orbit-ring" />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-cover bg-right-bottom bg-no-repeat"
-            style={{
-              backgroundImage: 'url("/images/bg-practice-banner.jpg")',
-            }}
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-white/88 via-white/65 to-white/10 lg:via-white/55 lg:to-transparent"
-          />
+            className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+          >
+            <div
+              className="absolute inset-0 bg-[length:auto_105%] bg-right-bottom bg-no-repeat"
+              style={{
+                backgroundImage: 'url("/images/bg-practice-banner.jpg?v=2")',
+              }}
+            />
+            <div
+              className="absolute inset-0 bg-gradient-to-r from-white/90 via-white/70 to-transparent lg:via-white/50"
+            />
+          </div>
 
           <div className="relative z-10 grid items-end gap-4 p-4 sm:p-6 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-8">
@@ -438,11 +430,17 @@ export function PracticeView({
                   </button>
                   <div>
                     <h1 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
-                      {siteContent.practicePageTitle}
+                      {isStudyMode
+                        ? siteContent.studyPageTitle
+                        : siteContent.practicePageTitle}
                     </h1>
-                    {siteContent.practicePageSubtitle && (
+                    {(isStudyMode
+                      ? siteContent.studyPageSubtitle
+                      : siteContent.practicePageSubtitle) && (
                       <p className="text-xs font-medium text-slate-600 sm:text-sm">
-                        {siteContent.practicePageSubtitle}
+                        {isStudyMode
+                          ? siteContent.studyPageSubtitle
+                          : siteContent.practicePageSubtitle}
                       </p>
                     )}
                   </div>
@@ -464,23 +462,26 @@ export function PracticeView({
                     </span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={handleResetProgress}
-                    disabled={answeredCount === 0}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                    <span className="hidden sm:inline">Làm lại</span>
-                  </button>
+                  {!isStudyMode && (
+                    <button
+                      type="button"
+                      onClick={handleResetProgress}
+                      disabled={answeredCount === 0}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      <span className="hidden sm:inline">Làm lại</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
-              {/* Search, Progress & Filter Bar */}
-              <div className="rounded-2xl border border-white/90 bg-white/90 p-3.5 shadow-sm backdrop-blur-md sm:p-4">
-                <div className="grid gap-3 sm:grid-cols-12 sm:items-center">
+              {/* Search & Filter Bar */}
+              <div className="evn-orbit-card evn-orbit-spectrum evn-orbit-sm rounded-2xl border bg-white/90 p-3.5 shadow-sm backdrop-blur-md sm:p-4">
+                <span aria-hidden="true" className="evn-orbit-ring" />
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   {/* Search Input */}
-                  <div className="sm:col-span-6">
+                  <div className="flex-1">
                     <div className="relative">
                       <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <input
@@ -488,7 +489,10 @@ export function PracticeView({
                         type="text"
                         value={searchQuery}
                         onChange={(e) => handleSearchChange(e.target.value)}
-                        placeholder="Tìm nhanh câu hỏi, đáp án..."
+                        placeholder={
+                          siteContent.practiceSearchPlaceholder ||
+                          'Tìm nhanh câu hỏi, đáp án...'
+                        }
                         className="w-full rounded-xl border border-slate-200 bg-slate-50/90 py-2.5 pl-10 pr-9 text-sm font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
                       />
                       {searchQuery && (
@@ -504,70 +508,29 @@ export function PracticeView({
                     </div>
                   </div>
 
-                  {/* Progress & Collapsible Filter Toggle */}
-                  <div className="flex items-center gap-3 sm:col-span-6">
-                    <div className="flex-1">
-                      <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-slate-600 sm:text-xs">
-                        <span>
-                          Tiến độ:{' '}
-                          <strong className="text-slate-900">
-                            {answeredCount}/{filteredQuestions.length}
-                          </strong>{' '}
-                          ({progressPercent}%)
-                        </span>
-                        <span className="flex items-center gap-2">
-                          <span className="text-emerald-700">
-                            Đúng: <strong>{correctCount}</strong>
-                          </span>
-                          <span className="text-rose-600">
-                            Sai: <strong>{answeredCount - correctCount}</strong>
-                          </span>
-                        </span>
-                      </div>
-                      <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                        {filteredQuestions.length > 0 && correctCount > 0 && (
-                          <div
-                            className="h-full bg-emerald-500 transition-all duration-300"
-                            style={{
-                              width: `${Math.round((correctCount / filteredQuestions.length) * 100)}%`,
-                            }}
-                          />
-                        )}
-                        {filteredQuestions.length > 0 &&
-                          answeredCount - correctCount > 0 && (
-                            <div
-                              className="h-full bg-rose-500 transition-all duration-300"
-                              style={{
-                                width: `${Math.round(((answeredCount - correctCount) / filteredQuestions.length) * 100)}%`,
-                              }}
-                            />
-                          )}
-                      </div>
-                    </div>
-
-                    {(categories.length > 0 || tags.length > 0) && (
-                      <button
-                        type="button"
-                        onClick={() => setIsFilterExpanded((v) => !v)}
-                        className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition-all sm:text-sm ${
-                          isFilterExpanded || activeFilterCount > 0
-                            ? 'border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100/80'
-                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                        }`}
-                      >
-                        <Filter className="h-4 w-4" />
-                        <span>
-                          Bộ lọc{' '}
-                          {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
-                        </span>
-                        {isFilterExpanded ? (
-                          <ChevronUp className="h-4 w-4" />
-                        ) : (
-                          <ChevronDown className="h-4 w-4" />
-                        )}
-                      </button>
-                    )}
-                  </div>
+                  {/* Collapsible Filter Toggle */}
+                  {(categories.length > 0 || tags.length > 0) && (
+                    <button
+                      type="button"
+                      onClick={() => setIsFilterExpanded((v) => !v)}
+                      className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-bold transition-all sm:text-sm ${
+                        isFilterExpanded || activeFilterCount > 0
+                          ? 'border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100/80'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Filter className="h-4 w-4" />
+                      <span>
+                        Bộ lọc{' '}
+                        {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
+                      </span>
+                      {isFilterExpanded ? (
+                        <ChevronUp className="h-4 w-4" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4" />
+                      )}
+                    </button>
+                  )}
                 </div>
 
                 {hasSearchQuery && (
@@ -583,6 +546,14 @@ export function PracticeView({
                         ? `Tìm thấy ${filteredQuestions.length} câu phù hợp`
                         : 'Không có câu phù hợp'}
                     </span>
+                  </div>
+                )}
+
+                {/* Multi-line Search / Helper Note */}
+                {activeSearchNote && (
+                  <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-blue-100/90 bg-blue-50/70 px-3 py-2 text-xs leading-relaxed text-slate-600">
+                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600" />
+                    <div className="whitespace-pre-line">{activeSearchNote}</div>
                   </div>
                 )}
 
@@ -636,191 +607,31 @@ export function PracticeView({
 
           {/* Expandable Multi-Category & Multi-Tag Filter Rows */}
           {isFilterExpanded && (
-            <div className="relative z-10 space-y-4 border-t border-slate-200/80 bg-white/95 p-4 backdrop-blur-md sm:p-5">
-              {/* Multi-Category Filter Row */}
-              {categories.length > 0 && (
-                <div>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <Filter className="h-3.5 w-3.5" />
-                {siteContent.categoryLabel}{' '}
-                <span className="font-normal normal-case text-slate-400">
-                  (có thể chọn nhiều mục)
-                </span>
-              </span>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {selectedCategories.length >= 2 && (
-                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCategoryMatchMode('any');
-                        setCurrentIndex(0);
-                      }}
-                      className={`rounded-md px-2 py-0.5 transition-colors ${
-                        categoryMatchMode === 'any'
-                          ? 'bg-white text-blue-700 shadow-2xs'
-                          : 'text-slate-500 hover:text-slate-800'
-                      }`}
-                    >
-                      Khớp 1 mục
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCategoryMatchMode('all');
-                        setCurrentIndex(0);
-                      }}
-                      className={`rounded-md px-2 py-0.5 transition-colors ${
-                        categoryMatchMode === 'all'
-                          ? 'bg-white text-blue-700 shadow-2xs'
-                          : 'text-slate-500 hover:text-slate-800'
-                      }`}
-                    >
-                      Khớp đủ {selectedCategories.length} mục
-                    </button>
-                  </div>
-                )}
-
-                {selectedCategories.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleClearCategories}
-                    className="text-xs font-semibold text-rose-600 hover:text-rose-700"
-                  >
-                    Bỏ chọn ({selectedCategories.length})
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={handleClearCategories}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  selectedCategories.length === 0
-                    ? 'border-blue-600 bg-blue-600 text-white shadow-2xs'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                {siteContent.categoryAllLabel} ({questions.length} câu)
-              </button>
-
-              {categories.map((cat) => {
-                const isActive = selectedCategories.includes(cat);
-                const count = cumulativeCategoryCounts.get(cat) ?? 0;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => handleToggleCategory(cat)}
-                    className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                      isActive
-                        ? 'border-blue-600 bg-blue-600 text-white shadow-2xs'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:bg-blue-50/60'
-                    }`}
-                  >
-                    {isActive ? `✓ ${cat}` : cat} ({count})
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Multi-Tag Filter Row */}
-        {tags.length > 0 && (
-          <div className="mt-4 border-t border-slate-100 pt-3.5">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                {siteContent.tagLabel}{' '}
-                <span className="font-normal normal-case text-slate-400">
-                  (có thể chọn nhiều thẻ)
-                </span>
-              </span>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {selectedTags.length >= 2 && (
-                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTagMatchMode('any');
-                        setCurrentIndex(0);
-                      }}
-                      className={`rounded-md px-2 py-0.5 transition-colors ${
-                        tagMatchMode === 'any'
-                          ? 'bg-white text-blue-700 shadow-2xs'
-                          : 'text-slate-500 hover:text-slate-800'
-                      }`}
-                    >
-                      Khớp 1 thẻ
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTagMatchMode('all');
-                        setCurrentIndex(0);
-                      }}
-                      className={`rounded-md px-2 py-0.5 transition-colors ${
-                        tagMatchMode === 'all'
-                          ? 'bg-white text-blue-700 shadow-2xs'
-                          : 'text-slate-500 hover:text-slate-800'
-                      }`}
-                    >
-                      Khớp đủ {selectedTags.length} thẻ
-                    </button>
-                  </div>
-                )}
-
-                {selectedTags.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleClearTags}
-                    className="text-xs font-semibold text-rose-600 hover:text-rose-700"
-                  >
-                    Bỏ chọn ({selectedTags.length})
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={handleClearTags}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  selectedTags.length === 0
-                    ? 'border-blue-600 bg-blue-600 text-white shadow-2xs'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                {siteContent.tagAllLabel}
-              </button>
-
-              {tags.map((tag) => {
-                const isActive = selectedTags.includes(tag);
-                const count = cumulativeTagCounts.get(tag) ?? 0;
-                return (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => handleToggleTag(tag)}
-                    className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                      isActive
-                        ? 'border-amber-500 bg-amber-500 text-white shadow-2xs'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-amber-300 hover:bg-amber-50/60'
-                    }`}
-                  >
-                    {isActive ? `✓ ${tag}` : tag} ({count})
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+            <div className="relative z-10 border-t border-slate-200/80 bg-white/95 p-4 backdrop-blur-md sm:p-5">
+              <TaxonomyFilterPanel
+                categories={categories}
+                tags={tags}
+                totalQuestionCount={questions.length}
+                categoryCounts={cumulativeCategoryCounts}
+                tagCounts={cumulativeTagCounts}
+                selectedCategories={selectedCategories}
+                categoryMatchMode={categoryMatchMode}
+                selectedTags={selectedTags}
+                tagMatchMode={tagMatchMode}
+                siteContent={siteContent}
+                onToggleCategory={handleToggleCategory}
+                onClearCategories={handleClearCategories}
+                onChangeCategoryMatchMode={(mode) => {
+                  setCategoryMatchMode(mode);
+                  setCurrentIndex(0);
+                }}
+                onToggleTag={handleToggleTag}
+                onClearTags={handleClearTags}
+                onChangeTagMatchMode={(mode) => {
+                  setTagMatchMode(mode);
+                  setCurrentIndex(0);
+                }}
+              />
             </div>
           )}
           {/* Expandable Multi-Category & Multi-Tag Filter Rows closed */}
@@ -835,7 +646,8 @@ export function PracticeView({
 
       {/* Main Content */}
       {filteredQuestions.length === 0 ? (
-        <div className="mt-8 rounded-2xl border border-dashed border-slate-300 bg-white/90 p-12 text-center backdrop-blur-md">
+        <div className="evn-orbit-card evn-orbit-amber evn-orbit-sm mt-8 rounded-2xl border bg-white/90 p-12 text-center backdrop-blur-md">
+          <span aria-hidden="true" className="evn-orbit-ring" />
           <p className="text-base font-semibold text-slate-700">
             {hasSearchQuery
               ? `Không tìm thấy câu hỏi nào chứa từ khóa "${searchQuery.trim()}".`
@@ -875,37 +687,34 @@ export function PracticeView({
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-12">
           {/* Question Area */}
-          <div className="lg:col-span-8">
+          <div
+            className={
+              hasSearchQuery
+                ? 'lg:col-span-6'
+                : isStudyMode
+                  ? 'lg:col-span-12'
+                  : 'lg:col-span-8'
+            }
+          >
             {currentQuestion && (
-              <div className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/94 p-5 shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md sm:p-7">
-                <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-600 via-sky-500 to-indigo-600" />
+              <div
+                style={frostedStyle}
+                className={`evn-orbit-card ${isStudyMode ? 'evn-orbit-emerald' : 'evn-orbit-blue'} relative rounded-3xl border p-5 shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md sm:p-7`}
+              >
+                <span aria-hidden="true" className="evn-orbit-ring" />
                 {/* Question Meta */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
                       Câu {safeIndex + 1} / {filteredQuestions.length}
                     </span>
-                    {getQuestionCategories(currentQuestion).map((cat) => (
-                      <span
-                        key={cat}
-                        className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700"
-                      >
-                        {cat}
-                      </span>
-                    ))}
-                    {currentQuestion.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600"
-                      >
-                        {tag}
-                      </span>
-                    ))}
                   </div>
                 </div>
 
                 {/* Question Text */}
-                <h2 className="mt-5 text-lg font-semibold leading-relaxed text-slate-900 sm:text-xl">
+                <h2
+                  className={`mt-5 font-semibold leading-relaxed text-slate-900 ${fontClasses.stem}`}
+                >
                   <HighlightText
                     text={currentQuestion.content}
                     query={searchQuery}
@@ -926,8 +735,8 @@ export function PracticeView({
                 <div className="mt-6 space-y-3">
                   {OPTION_KEYS.map((key) => {
                     const userChoice = selectedAnswers[currentQuestion.id];
-                    const isAnswered = userChoice !== undefined;
-                    const isSelected = userChoice === key;
+                    const isAnswered = isStudyMode || userChoice !== undefined;
+                    const isSelected = !isStudyMode && userChoice === key;
                     const isCorrectOption = currentQuestion.correctAnswer === key;
 
                     let cardStyle =
@@ -938,19 +747,49 @@ export function PracticeView({
                     if (isAnswered) {
                       if (isCorrectOption) {
                         cardStyle =
-                          'border-emerald-500 bg-emerald-50 text-emerald-950 ring-1 ring-emerald-500';
+                          'border-[#8B5A2B] bg-[#F7EFE6] text-[#4A2C11] ring-1 ring-[#8B5A2B]';
                         badgeStyle =
-                          'border-emerald-600 bg-emerald-600 text-white';
+                          'border-[#7A4B22] bg-[#7A4B22] text-white';
                       } else if (isSelected && !isCorrectOption) {
                         cardStyle =
                           'border-rose-500 bg-rose-50 text-rose-950 ring-1 ring-rose-500';
                         badgeStyle = 'border-rose-600 bg-rose-600 text-white';
                       } else {
-                        cardStyle =
-                          'border-slate-200 bg-slate-50/60 text-slate-500 opacity-80';
+                        cardStyle = isStudyMode
+                          ? 'border-slate-200 bg-slate-50/60 text-slate-600'
+                          : 'border-slate-200 bg-slate-50/60 text-slate-500 opacity-80';
                         badgeStyle =
                           'border-slate-200 bg-slate-100 text-slate-400';
                       }
+                    }
+
+                    if (isStudyMode) {
+                      return (
+                        <div
+                          key={key}
+                          className={`flex w-full items-start gap-3.5 rounded-xl border-2 p-4 text-left ${cardStyle}`}
+                        >
+                          <span
+                            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-sm font-bold ${badgeStyle}`}
+                          >
+                            {key}
+                          </span>
+                          <span
+                            className={`flex-1 leading-relaxed font-medium ${fontClasses.option}`}
+                          >
+                            <HighlightText
+                              text={currentQuestion.options[key]}
+                              query={searchQuery}
+                            />
+                          </span>
+                          {isCorrectOption && (
+                            <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-[#7A4B22] px-2.5 py-0.5 text-xs font-bold text-white">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              Đáp án đúng
+                            </span>
+                          )}
+                        </div>
+                      );
                     }
 
                     return (
@@ -966,14 +805,16 @@ export function PracticeView({
                         >
                           {key}
                         </span>
-                        <span className="flex-1 text-base leading-relaxed font-medium">
+                        <span
+                          className={`flex-1 leading-relaxed font-medium ${fontClasses.option}`}
+                        >
                           <HighlightText
                             text={currentQuestion.options[key]}
                             query={searchQuery}
                           />
                         </span>
                         {isAnswered && isCorrectOption && (
-                          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#7A4B22]" />
                         )}
                         {isAnswered && isSelected && !isCorrectOption && (
                           <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
@@ -983,51 +824,53 @@ export function PracticeView({
                   })}
                 </div>
 
-                {/* Immediate Feedback & Explanation */}
-                {selectedAnswers[currentQuestion.id] !== undefined && (
-                  <div
-                    className={`mt-6 rounded-xl border p-4 sm:p-5 ${
-                      selectedAnswers[currentQuestion.id] ===
-                      currentQuestion.correctAnswer
-                        ? 'border-emerald-200 bg-emerald-50/80'
-                        : 'border-rose-200 bg-rose-50/80'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      {selectedAnswers[currentQuestion.id] ===
-                      currentQuestion.correctAnswer ? (
-                        <>
-                          <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                          <span className="font-bold text-emerald-800">
-                            Chính xác! Đáp án đúng là {currentQuestion.correctAnswer}.
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <XCircle className="h-5 w-5 text-rose-600" />
-                          <span className="font-bold text-rose-800">
-                            Chưa chính xác. Đáp án đúng là{' '}
-                            {currentQuestion.correctAnswer}.
-                          </span>
-                        </>
+                {/* Immediate Feedback & Explanation (Practice mode only) */}
+                {!isStudyMode &&
+                  selectedAnswers[currentQuestion.id] !== undefined && (
+                    <div
+                      className={`mt-6 rounded-xl border p-4 sm:p-5 ${
+                        selectedAnswers[currentQuestion.id] ===
+                        currentQuestion.correctAnswer
+                          ? 'border-[#C8A889] bg-[#F7EFE6]/90'
+                          : 'border-rose-200 bg-rose-50/80'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        {selectedAnswers[currentQuestion.id] ===
+                        currentQuestion.correctAnswer ? (
+                          <>
+                            <CheckCircle2 className="h-5 w-5 text-[#7A4B22]" />
+                            <span className="font-bold text-[#5C3616]">
+                              Chính xác! Đáp án đúng là{' '}
+                              {currentQuestion.correctAnswer}.
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <XCircle className="h-5 w-5 text-rose-600" />
+                            <span className="font-bold text-rose-800">
+                              Chưa chính xác. Đáp án đúng là{' '}
+                              {currentQuestion.correctAnswer}.
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      {currentQuestion.explanation && (
+                        <div className="mt-2.5 flex items-start gap-2 border-t border-slate-200/70 pt-2.5 text-sm leading-relaxed text-slate-700">
+                          <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+                          <div>
+                            <span className="font-semibold text-slate-900">
+                              Giải thích:{' '}
+                            </span>
+                            <HighlightText
+                              text={currentQuestion.explanation}
+                              query={searchQuery}
+                            />
+                          </div>
+                        </div>
                       )}
                     </div>
-                    {currentQuestion.explanation && (
-                      <div className="mt-2.5 flex items-start gap-2 border-t border-slate-200/70 pt-2.5 text-sm leading-relaxed text-slate-700">
-                        <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
-                        <div>
-                          <span className="font-semibold text-slate-900">
-                            Giải thích:{' '}
-                          </span>
-                          <HighlightText
-                            text={currentQuestion.explanation}
-                            query={searchQuery}
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
+                  )}
 
                 {/* Navigation Controls */}
                 <div className="mt-7 flex items-center justify-between border-t border-slate-100 pt-5">
@@ -1067,30 +910,109 @@ export function PracticeView({
             )}
           </div>
 
-          {/* Question Navigator Grid */}
-          <div className="lg:col-span-4">
-            <div className="sticky top-22 rounded-3xl border border-white/90 bg-white/92 p-5 shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md">
-              <h3 className="text-sm font-bold uppercase tracking-wide text-slate-800">
-                {hasSearchQuery
-                  ? `Kết quả tìm kiếm (${filteredQuestions.length})`
-                  : 'Danh sách câu hỏi'}
-              </h3>
+          {/* Question Navigator Grid / Expanded Search Results */}
+          {(hasSearchQuery || !isStudyMode) && (
+            <div className={hasSearchQuery ? 'lg:col-span-6' : 'lg:col-span-4'}>
+            <div className="evn-orbit-card evn-orbit-spectrum sticky top-22 rounded-3xl border bg-white/94 p-5 shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md">
+              <span aria-hidden="true" className="evn-orbit-ring" />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-800">
+                  {hasSearchQuery
+                    ? `Kết quả tìm kiếm (${filteredQuestions.length})`
+                    : 'Danh sách câu hỏi'}
+                </h3>
+
+                {hasSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setShowSearchAnswers((v) => !v)}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      showSearchAnswers
+                        ? 'border-[#C8A889] bg-[#F7EFE6] text-[#5C3616] hover:bg-[#EFE2D3]'
+                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>
+                      {showSearchAnswers ? 'Đang hiện đáp án' : 'Hiện đáp án'}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {/* Study Position / Practice Progress Box */}
+              {isStudyMode ? (
+                <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#C8A889]/80 bg-[#F7EFE6]/85 px-3 py-2 text-xs font-semibold text-[#5C3616]">
+                  <span>
+                    Đang xem:{' '}
+                    <strong className="text-[#7A4B22]">
+                      {filteredQuestions.length > 0 ? safeIndex + 1 : 0}/
+                      {filteredQuestions.length}
+                    </strong>{' '}
+                    câu
+                  </span>
+                  <span className="rounded-full bg-[#7A4B22]/15 px-2 py-0.5 text-[11px] font-bold text-[#5C3616]">
+                    Hiện sẵn đáp án
+                  </span>
+                </div>
+              ) : (
+                <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-600">
+                    <span>
+                      Tiến độ:{' '}
+                      <strong className="text-slate-900">
+                        {answeredCount}/{filteredQuestions.length}
+                      </strong>{' '}
+                      ({progressPercent}%)
+                    </span>
+                    <span className="flex items-center gap-2.5">
+                      <span className="text-emerald-700">
+                        Đúng: <strong>{correctCount}</strong>
+                      </span>
+                      <span className="text-rose-600">
+                        Sai: <strong>{answeredCount - correctCount}</strong>
+                      </span>
+                    </span>
+                  </div>
+                  <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
+                    {filteredQuestions.length > 0 && correctCount > 0 && (
+                      <div
+                        className="h-full bg-emerald-500 transition-all duration-300"
+                        style={{
+                          width: `${Math.round((correctCount / filteredQuestions.length) * 100)}%`,
+                        }}
+                      />
+                    )}
+                    {filteredQuestions.length > 0 &&
+                      answeredCount - correctCount > 0 && (
+                        <div
+                          className="h-full bg-rose-500 transition-all duration-300"
+                          style={{
+                            width: `${Math.round(((answeredCount - correctCount) / filteredQuestions.length) * 100)}%`,
+                          }}
+                        />
+                      )}
+                  </div>
+                </div>
+              )}
 
               {/* Legend */}
-              <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-600">
-                <div className="flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded bg-emerald-500" />
-                  <span>Đúng</span>
+              {!isStudyMode && (
+                <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-600">
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded bg-emerald-500" />
+                    <span>Đúng</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded bg-rose-500" />
+                    <span>Sai</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded border border-slate-300 bg-slate-100" />
+                    <span>Chưa làm</span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded bg-rose-500" />
-                  <span>Sai</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded border border-slate-300 bg-slate-100" />
-                  <span>Chưa làm</span>
-                </div>
-              </div>
+              )}
 
               {hasSearchQuery ? (
                 (() => {
@@ -1111,19 +1033,25 @@ export function PracticeView({
 
                   return (
                     <>
-                      <div className="mt-4 max-h-[460px] space-y-2 overflow-y-auto pr-1">
+                      <div className="mt-4 max-h-[600px] space-y-2.5 overflow-y-auto pr-1">
                         {visibleResults.map((q, localIdx) => {
                           const idx = navStart + localIdx;
                           const ans = selectedAnswers[q.id];
                           const isCurrent = idx === safeIndex;
                           const isCorrect =
-                            ans !== undefined && ans === q.correctAnswer;
+                            !isStudyMode &&
+                            ans !== undefined &&
+                            ans === q.correctAnswer;
                           const isWrong =
-                            ans !== undefined && ans !== q.correctAnswer;
+                            !isStudyMode &&
+                            ans !== undefined &&
+                            ans !== q.correctAnswer;
                           const snippet = findMatchingFieldSnippet(
                             q,
                             searchQuery
                           );
+                          const isSnippetSameAsCorrect =
+                            snippet?.label === `Đáp án ${q.correctAnswer}`;
 
                           let badgeClass =
                             'border-slate-200 bg-slate-100 text-slate-700';
@@ -1133,7 +1061,9 @@ export function PracticeView({
                           } else if (isWrong) {
                             badgeClass = 'border-rose-600 bg-rose-600 text-white';
                           } else if (isCurrent) {
-                            badgeClass = 'border-blue-600 bg-blue-600 text-white';
+                            badgeClass = isStudyMode
+                              ? 'border-emerald-600 bg-emerald-600 text-white'
+                              : 'border-blue-600 bg-blue-600 text-white';
                           }
 
                           return (
@@ -1144,39 +1074,68 @@ export function PracticeView({
                                 setCurrentIndex(idx);
                                 setManualNavPage(null);
                               }}
-                              className={`w-full rounded-xl border p-3 text-left transition-all ${
+                              className={`w-full rounded-xl border p-3.5 text-left transition-all ${
                                 isCurrent
                                   ? 'border-blue-500 bg-blue-50/70 ring-1 ring-blue-500'
                                   : 'border-slate-200 bg-slate-50/60 hover:border-blue-300 hover:bg-white'
                               }`}
                             >
                               <div className="flex items-center justify-between gap-2">
-                                <span
-                                  className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-bold ${badgeClass}`}
-                                >
-                                  Câu {idx + 1}
-                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-bold ${badgeClass}`}
+                                  >
+                                    Câu {idx + 1}
+                                  </span>
+                                  {isWrong && (
+                                    <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700">
+                                      Đã chọn {ans}
+                                    </span>
+                                  )}
+                                  {isCorrect && (
+                                    <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                      Đã trả lời đúng
+                                    </span>
+                                  )}
+                                </div>
                                 <span className="truncate text-[11px] font-medium text-slate-500">
                                   {getQuestionCategories(q).join(' • ')}
                                 </span>
                               </div>
-                              <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed font-medium text-slate-800">
+                              <p className="mt-2 text-sm leading-relaxed font-semibold text-slate-900">
                                 <HighlightText
                                   text={q.content}
                                   query={searchQuery}
                                 />
                               </p>
-                              {snippet && (
-                                <p className="mt-1 line-clamp-1 text-[11px] text-slate-500">
-                                  <span className="font-semibold text-slate-600">
-                                    {snippet.label}:{' '}
-                                  </span>
-                                  <HighlightText
-                                    text={snippet.text}
-                                    query={searchQuery}
-                                  />
-                                </p>
+
+                              {showSearchAnswers && (
+                                <div className="mt-2.5 flex items-start gap-1.5 rounded-lg border border-[#C8A889] bg-[#F7EFE6]/95 px-2.5 py-2 text-xs text-[#4A2C11]">
+                                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7A4B22]" />
+                                  <div className="leading-relaxed">
+                                    <span className="font-bold text-[#5C3616]">
+                                      Đáp án đúng ({q.correctAnswer}):{' '}
+                                    </span>
+                                    <HighlightText
+                                      text={q.options[q.correctAnswer]}
+                                      query={searchQuery}
+                                    />
+                                  </div>
+                                </div>
                               )}
+
+                              {snippet &&
+                                !(showSearchAnswers && isSnippetSameAsCorrect) && (
+                                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                                    <span className="font-semibold text-slate-700">
+                                      {snippet.label}:{' '}
+                                    </span>
+                                    <HighlightText
+                                      text={snippet.text}
+                                      query={searchQuery}
+                                    />
+                                  </p>
+                                )}
                             </button>
                           );
                         })}
@@ -1248,7 +1207,12 @@ export function PracticeView({
 
                           let btnClass =
                             'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100';
-                          if (ans !== undefined) {
+                          if (isStudyMode) {
+                            if (isCurrent) {
+                              btnClass =
+                                'border-emerald-600 bg-emerald-600 text-white';
+                            }
+                          } else if (ans !== undefined) {
                             btnClass =
                               ans === q.correctAnswer
                                 ? 'border-emerald-600 bg-emerald-600 text-white'
@@ -1319,6 +1283,20 @@ export function PracticeView({
                 })()
               )}
             </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {siteContent.practiceBottomNote && (
+        <div
+          style={frostedStyle}
+          className="evn-orbit-card evn-orbit-blue evn-orbit-sm mt-6 flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs leading-relaxed text-slate-600 shadow-xs backdrop-blur-md sm:text-sm"
+        >
+          <span aria-hidden="true" className="evn-orbit-ring" />
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+          <div className="whitespace-pre-line">
+            {siteContent.practiceBottomNote}
           </div>
         </div>
       )}

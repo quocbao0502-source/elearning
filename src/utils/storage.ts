@@ -11,7 +11,11 @@ import type {
   SiteContentConfig,
   UploadedFileRecord,
 } from '../types/quiz';
-import { getQuestionCategories } from './examGenerator';
+import {
+  buildDefaultHotlineSections,
+  buildDefaultTeamTracks,
+  getQuestionCategories,
+} from './examGenerator';
 
 const QUESTIONS_KEY = 'evn_elearning_questions_v1';
 const EXAM_CONFIGS_KEY = 'evn_elearning_exam_configs_v1';
@@ -119,6 +123,41 @@ export function saveQuestions(questions: Question[]): void {
   persistKey(QUESTIONS_KEY, questions);
 }
 
+function normalizeExamConfigs(configs: ExamConfig[]): ExamConfig[] {
+  return configs.map((cfg) => {
+    const lowerName = cfg.name.toLowerCase();
+    const isRankExam =
+      lowerName.includes('giữ bậc') || lowerName.includes('nâng bậc');
+    if (!isRankExam) return cfg;
+
+    const baseTracks =
+      cfg.tracks !== undefined ? cfg.tracks : buildDefaultTeamTracks(cfg);
+
+    const normalizedTracks = baseTracks.map((tr) => {
+      const isHotlineTrack =
+        tr.id === 'track-hotline' ||
+        tr.name.toLowerCase().includes('điện nóng') ||
+        tr.name.toLowerCase().includes('hotline');
+
+      if (!isHotlineTrack || (tr.sections && tr.sections.length > 0)) {
+        return tr;
+      }
+
+      return {
+        ...tr,
+        description:
+          'Cuộc thi chia 2 phần: Phần 1 gồm 20 câu Hotline (trộn mỗi lần thi) và Phần 2 gồm Lý thuyết kỹ thuật & Bài tập kỹ thuật.',
+        sections: buildDefaultHotlineSections(cfg, tr),
+      };
+    });
+
+    return {
+      ...cfg,
+      tracks: normalizedTracks,
+    };
+  });
+}
+
 export function loadExamConfigs(): ExamConfig[] {
   try {
     const raw = localStorage.getItem(EXAM_CONFIGS_KEY);
@@ -132,7 +171,7 @@ export function loadExamConfigs(): ExamConfig[] {
       persistKey(EXAM_CONFIGS_KEY, SEED_EXAM_CONFIGS);
       return SEED_EXAM_CONFIGS;
     }
-    return parsed;
+    return normalizeExamConfigs(parsed);
   } catch {
     return SEED_EXAM_CONFIGS;
   }
@@ -236,12 +275,22 @@ function mergeSiteContent(partial: Partial<SiteContentConfig>): SiteContentConfi
     ...partial,
     backgroundMode: normalizedBackgroundMode,
     footerText: mergedFooter ?? DEFAULT_SITE_CONTENT.footerText,
+    studySearchNote:
+      partial.studySearchNote ??
+      partial.practiceSearchNote ??
+      DEFAULT_SITE_CONTENT.studySearchNote,
+    studyBullets: Array.isArray(partial.studyBullets)
+      ? partial.studyBullets
+      : DEFAULT_SITE_CONTENT.studyBullets,
     practiceBullets: Array.isArray(partial.practiceBullets)
       ? partial.practiceBullets
       : DEFAULT_SITE_CONTENT.practiceBullets,
     examBullets: Array.isArray(partial.examBullets)
       ? partial.examBullets
       : DEFAULT_SITE_CONTENT.examBullets,
+    examPreviewNotes: Array.isArray(partial.examPreviewNotes)
+      ? partial.examPreviewNotes
+      : DEFAULT_SITE_CONTENT.examPreviewNotes,
     customBlocks: Array.isArray(partial.customBlocks)
       ? partial.customBlocks
       : DEFAULT_SITE_CONTENT.customBlocks,
@@ -328,7 +377,9 @@ export async function hydrateAllFromIdb(): Promise<{
 
   return {
     questions: Array.isArray(idbQuestions) ? idbQuestions : undefined,
-    configs: Array.isArray(idbConfigs) ? idbConfigs : undefined,
+    configs: Array.isArray(idbConfigs)
+      ? normalizeExamConfigs(idbConfigs)
+      : undefined,
     categories: Array.isArray(idbCategories) ? idbCategories : undefined,
     tags: Array.isArray(idbTags) ? idbTags : undefined,
     siteContent:

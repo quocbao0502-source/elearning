@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  BookOpen,
   Check,
   Eye,
   EyeOff,
@@ -17,12 +18,15 @@ import {
 } from 'lucide-react';
 import { DEFAULT_SITE_CONTENT } from '../../data/seedData';
 import type {
+  AccentTheme,
   BackgroundMode,
   BackgroundSizeMode,
   CustomMediaBlock,
   MediaBlockPlacement,
+  QuestionFontScale,
   SiteContentConfig,
 } from '../../types/quiz';
+import { ACCENT_THEMES } from '../../utils/theme';
 import { MediaInputField } from './MediaInputField';
 
 interface SiteContentManagerProps {
@@ -33,9 +37,16 @@ interface SiteContentManagerProps {
 type EditorSubTab =
   | 'appearance'
   | 'home'
+  | 'practice_exam'
   | 'blocks'
   | 'labels'
   | 'admin_footer';
+
+type BulletField =
+  | 'studyBullets'
+  | 'practiceBullets'
+  | 'examBullets'
+  | 'examPreviewNotes';
 
 const PLACEMENT_LABELS: Record<MediaBlockPlacement, string> = {
   home_top: 'Đầu Trang chủ',
@@ -66,16 +77,25 @@ export function SiteContentManager({
       brandBadge: form.brandBadge.trim(),
       brandSubtitle: form.brandSubtitle.trim(),
       brandLogoUrl: form.brandLogoUrl.trim(),
+      navCoverLabel:
+        form.navCoverLabel.trim() || DEFAULT_SITE_CONTENT.navCoverLabel,
       navUserLabel: form.navUserLabel.trim() || DEFAULT_SITE_CONTENT.navUserLabel,
       navAdminLabel:
         form.navAdminLabel.trim() || DEFAULT_SITE_CONTENT.navAdminLabel,
+      cardOpacity: Math.min(100, Math.max(60, Number(form.cardOpacity) || 92)),
+      coverHeaderCredit: form.coverHeaderCredit.trim(),
       coverBadge: form.coverBadge.trim(),
       coverTitle: form.coverTitle.trim() || DEFAULT_SITE_CONTENT.coverTitle,
       coverSubtitle: form.coverSubtitle.trim(),
       coverImageUrl:
         form.coverImageUrl.trim() || DEFAULT_SITE_CONTENT.coverImageUrl,
+      coverPromptText:
+        form.coverPromptText.trim() || DEFAULT_SITE_CONTENT.coverPromptText,
+      coverLearnerBadge: form.coverLearnerBadge.trim(),
       coverLearnerDescription: form.coverLearnerDescription.trim(),
+      coverAdminBadge: form.coverAdminBadge.trim(),
       coverAdminDescription: form.coverAdminDescription.trim(),
+      coverNote: form.coverNote.trim(),
       backgroundColor:
         form.backgroundColor.trim() || DEFAULT_SITE_CONTENT.backgroundColor,
       backgroundImageUrl: form.backgroundImageUrl.trim(),
@@ -91,13 +111,23 @@ export function SiteContentManager({
         600,
         Math.max(80, Number(form.homeHeroImageHeight) || 220)
       ),
+      homeNote: form.homeNote.trim(),
+      studyBadge: form.studyBadge.trim(),
+      studyTitle: form.studyTitle.trim() || DEFAULT_SITE_CONTENT.studyTitle,
+      studyDescription: form.studyDescription.trim(),
+      studyBullets: form.studyBullets.map((b) => b.trim()).filter(Boolean),
+      studyButtonText:
+        form.studyButtonText.trim() || DEFAULT_SITE_CONTENT.studyButtonText,
+      studyImageUrl: form.studyImageUrl.trim(),
+      studyPageTitle:
+        form.studyPageTitle.trim() || DEFAULT_SITE_CONTENT.studyPageTitle,
+      studyPageSubtitle: form.studyPageSubtitle.trim(),
+      studySearchNote: form.studySearchNote.trim(),
       practiceBadge: form.practiceBadge.trim(),
       practiceTitle:
         form.practiceTitle.trim() || DEFAULT_SITE_CONTENT.practiceTitle,
       practiceDescription: form.practiceDescription.trim(),
-      practiceBullets: form.practiceBullets
-        .map((b) => b.trim())
-        .filter(Boolean),
+      practiceBullets: form.practiceBullets.map((b) => b.trim()).filter(Boolean),
       practiceButtonText:
         form.practiceButtonText.trim() ||
         DEFAULT_SITE_CONTENT.practiceButtonText,
@@ -105,6 +135,11 @@ export function SiteContentManager({
       practicePageTitle:
         form.practicePageTitle.trim() || DEFAULT_SITE_CONTENT.practicePageTitle,
       practicePageSubtitle: form.practicePageSubtitle.trim(),
+      practiceSearchPlaceholder:
+        form.practiceSearchPlaceholder.trim() ||
+        DEFAULT_SITE_CONTENT.practiceSearchPlaceholder,
+      practiceSearchNote: form.practiceSearchNote.trim(),
+      practiceBottomNote: form.practiceBottomNote.trim(),
       examBadge: form.examBadge.trim(),
       examTitle: form.examTitle.trim() || DEFAULT_SITE_CONTENT.examTitle,
       examDescription: form.examDescription.trim(),
@@ -115,6 +150,20 @@ export function SiteContentManager({
       examSelectTitle:
         form.examSelectTitle.trim() || DEFAULT_SITE_CONTENT.examSelectTitle,
       examSelectSubtitle: form.examSelectSubtitle.trim(),
+      examSelectNote: form.examSelectNote.trim(),
+      examPreviewBadge:
+        form.examPreviewBadge.trim() || DEFAULT_SITE_CONTENT.examPreviewBadge,
+      examPreviewNoteTitle: form.examPreviewNoteTitle.trim(),
+      examPreviewNotes: form.examPreviewNotes.map((b) => b.trim()).filter(Boolean),
+      examStartButtonText:
+        form.examStartButtonText.trim() ||
+        DEFAULT_SITE_CONTENT.examStartButtonText,
+      examActiveNote: form.examActiveNote.trim(),
+      examPassTitle:
+        form.examPassTitle.trim() || DEFAULT_SITE_CONTENT.examPassTitle,
+      examFailTitle:
+        form.examFailTitle.trim() || DEFAULT_SITE_CONTENT.examFailTitle,
+      examResultNote: form.examResultNote.trim(),
       customBlocks: form.customBlocks.map((block) => ({
         ...block,
         title: block.title.trim(),
@@ -134,6 +183,10 @@ export function SiteContentManager({
         form.taxonomySectionTitle.trim() ||
         DEFAULT_SITE_CONTENT.taxonomySectionTitle,
       taxonomySectionDescription: form.taxonomySectionDescription.trim(),
+      adminLoginTitle:
+        form.adminLoginTitle.trim() || DEFAULT_SITE_CONTENT.adminLoginTitle,
+      adminLoginSubtitle: form.adminLoginSubtitle.trim(),
+      adminLoginNote: form.adminLoginNote.trim(),
       adminTitle: form.adminTitle.trim() || DEFAULT_SITE_CONTENT.adminTitle,
       adminTabQuestions:
         form.adminTabQuestions.trim() || DEFAULT_SITE_CONTENT.adminTabQuestions,
@@ -144,6 +197,8 @@ export function SiteContentManager({
         DEFAULT_SITE_CONTENT.adminTabCategories,
       adminTabExams:
         form.adminTabExams.trim() || DEFAULT_SITE_CONTENT.adminTabExams,
+      adminTabBlueprint:
+        form.adminTabBlueprint.trim() || DEFAULT_SITE_CONTENT.adminTabBlueprint,
       adminTabContent:
         form.adminTabContent.trim() || DEFAULT_SITE_CONTENT.adminTabContent,
       footerText: form.footerText.trim(),
@@ -164,7 +219,7 @@ export function SiteContentManager({
   const handleResetDefaults = () => {
     if (
       window.confirm(
-        'Khôi phục toàn bộ giao diện, hình nền, ảnh chèn và nội dung chữ về mặc định ban đầu?'
+        'Khôi phục toàn bộ giao diện, hình nền, ảnh chèn, ghi chú và nội dung chữ về mặc định ban đầu?'
       )
     ) {
       setForm(DEFAULT_SITE_CONTENT);
@@ -175,28 +230,21 @@ export function SiteContentManager({
     }
   };
 
-  const updateBullet = (
-    field: 'practiceBullets' | 'examBullets',
-    index: number,
-    value: string
-  ) => {
+  const updateBullet = (field: BulletField, index: number, value: string) => {
     setForm((prev) => ({
       ...prev,
       [field]: prev[field].map((item, idx) => (idx === index ? value : item)),
     }));
   };
 
-  const addBullet = (field: 'practiceBullets' | 'examBullets') => {
+  const addBullet = (field: BulletField) => {
     setForm((prev) => ({
       ...prev,
       [field]: [...prev[field], ''],
     }));
   };
 
-  const removeBullet = (
-    field: 'practiceBullets' | 'examBullets',
-    index: number
-  ) => {
+  const removeBullet = (field: BulletField, index: number) => {
     setForm((prev) => ({
       ...prev,
       [field]: prev[field].filter((_, idx) => idx !== index),
@@ -248,7 +296,8 @@ export function SiteContentManager({
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+    <div className="evn-orbit-card evn-orbit-spectrum evn-orbit-sm rounded-2xl border bg-white p-5 shadow-xs sm:p-6">
+      <span aria-hidden="true" className="evn-orbit-ring" />
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div className="flex items-center gap-3">
@@ -257,10 +306,10 @@ export function SiteContentManager({
           </div>
           <div>
             <h2 className="text-lg font-bold text-slate-900">
-              Tùy chỉnh Giao diện, Hình ảnh &amp; Nội dung
+              Tùy chỉnh Giao diện, Hình ảnh, Ghi chú &amp; Nội dung
             </h2>
             <p className="text-xs text-slate-500 sm:text-sm">
-              Thay đổi hình nền, logo, chèn ảnh/ảnh động (.gif, .webp) và chỉnh sửa toàn bộ đề mục, chữ hiển thị.
+              Chỉnh sửa giao diện, màu sắc, cỡ chữ, hình nền, logo, ảnh động và toàn bộ ghi chú / chữ hiển thị trên từng trang.
             </p>
           </div>
         </div>
@@ -279,17 +328,22 @@ export function SiteContentManager({
       <div className="mt-4 flex flex-wrap gap-2">
         {(
           [
-            { id: 'appearance', label: 'Hình nền & Header', icon: Palette },
-            { id: 'home', label: 'Trang chủ & Chế độ học', icon: Sparkles },
+            { id: 'appearance', label: 'Giao diện, Nền & Header', icon: Palette },
+            { id: 'home', label: 'Trang bìa & Trang chủ', icon: Sparkles },
+            {
+              id: 'practice_exam',
+              label: 'Trang Ôn tập & Thi thử',
+              icon: BookOpen,
+            },
             {
               id: 'blocks',
-              label: `Ảnh động & Khối chèn thêm (${form.customBlocks.length})`,
+              label: `Ảnh động & Khối chèn (${form.customBlocks.length})`,
               icon: ImageIcon,
             },
             { id: 'labels', label: 'Đề mục & Bộ lọc', icon: Tag },
             {
               id: 'admin_footer',
-              label: 'Quản trị & Chân trang',
+              label: 'Đăng nhập, Quản trị & Footer',
               icon: ShieldCheck,
             },
           ] as const
@@ -315,9 +369,96 @@ export function SiteContentManager({
       </div>
 
       <form onSubmit={handleSubmit} className="mt-5 space-y-5">
-        {/* SUB-TAB 1: APPEARANCE & HEADER */}
+        {/* SUB-TAB 1: APPEARANCE, THEME & HEADER */}
         {subTab === 'appearance' && (
           <div className="space-y-5">
+            {/* Theme Color, Font Scale & Card Opacity */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                Màu sắc chủ đạo, Cỡ chữ &amp; Độ mờ thẻ nội dung
+              </h3>
+
+              <div>
+                <label className="mb-2 block text-xs font-semibold text-slate-600">
+                  Màu nhấn thanh điều hướng &amp; điểm nhấn giao diện
+                </label>
+                <div className="flex flex-wrap gap-2.5">
+                  {(
+                    Object.entries(ACCENT_THEMES) as Array<
+                      [AccentTheme, (typeof ACCENT_THEMES)[AccentTheme]]
+                    >
+                  ).map(([key, item]) => {
+                    const active = form.accentTheme === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() =>
+                          setForm((s) => ({ ...s, accentTheme: key }))
+                        }
+                        className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
+                          active
+                            ? 'border-blue-600 bg-white text-slate-900 ring-2 ring-blue-100 shadow-2xs'
+                            : 'border-slate-200 bg-white/75 text-slate-600 hover:bg-white'
+                        }`}
+                      >
+                        <span
+                          className="h-4 w-4 rounded-full border border-black/10"
+                          style={{ backgroundColor: item.swatchHex }}
+                        />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-600">
+                    Cỡ chữ câu hỏi &amp; đáp án khi làm bài
+                  </label>
+                  <select
+                    value={form.questionFontScale}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        questionFontScale: e.target.value as QuestionFontScale,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:border-blue-500 focus:outline-none"
+                  >
+                    <option value="normal">Tiêu chuẩn (Dễ đọc mặc định)</option>
+                    <option value="large">Lớn (Thoải mái khi đọc lâu)</option>
+                    <option value="xlarge">Rất lớn (Chữ to rõ nét)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 flex items-center justify-between text-xs font-semibold text-slate-600">
+                    <span>Độ đậm nền trắng của các thẻ (Frosted card)</span>
+                    <span className="font-mono text-blue-700">
+                      {form.cardOpacity}%
+                    </span>
+                  </label>
+                  <input
+                    type="range"
+                    min={65}
+                    max={100}
+                    step={2}
+                    value={form.cardOpacity}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        cardOpacity: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full accent-blue-700"
+                  />
+                </div>
+              </div>
+            </div>
+
             {/* Background settings */}
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
@@ -501,10 +642,25 @@ export function SiteContentManager({
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600">
-                    Tên nút giao diện Người học *
+                    Tên nút Trang bìa *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={form.navCoverLabel}
+                    onChange={(e) =>
+                      setForm((s) => ({ ...s, navCoverLabel: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Tên nút Người học *
                   </label>
                   <input
                     type="text"
@@ -519,7 +675,7 @@ export function SiteContentManager({
 
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600">
-                    Tên nút giao diện Quản trị *
+                    Tên nút Quản trị *
                   </label>
                   <input
                     type="text"
@@ -536,7 +692,7 @@ export function SiteContentManager({
           </div>
         )}
 
-        {/* SUB-TAB 2: HOME & CARDS */}
+        {/* SUB-TAB 2: COVER PORTAL & HOME PAGE */}
         {subTab === 'home' && (
           <div className="space-y-5">
             {/* Cover Portal section */}
@@ -545,20 +701,40 @@ export function SiteContentManager({
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
                   Trang bìa chọn vai trò (Người học / Quản trị)
                 </h3>
-                <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={form.showCoverPage}
-                    onChange={(e) =>
-                      setForm((s) => ({
-                        ...s,
-                        showCoverPage: e.target.checked,
-                      }))
-                    }
-                    className="h-4 w-4 accent-blue-700"
-                  />
-                  <span>Hiển thị Trang bìa khi vào web</span>
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={form.showCoverPage}
+                      onChange={(e) =>
+                        setForm((s) => ({
+                          ...s,
+                          showCoverPage: e.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 accent-blue-700"
+                    />
+                    <span>Hiển thị Trang bìa khi vào web</span>
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Dòng chữ góc phải Header Trang bìa (để trống để ẩn)
                 </label>
+                <input
+                  type="text"
+                  value={form.coverHeaderCredit}
+                  onChange={(e) =>
+                    setForm((s) => ({
+                      ...s,
+                      coverHeaderCredit: e.target.value,
+                    }))
+                  }
+                  placeholder="VD: Được phát triển từ Xí nghiệp Dịch vụ Điện lực Tây Ninh"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                />
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -614,6 +790,57 @@ export function SiteContentManager({
                 previewHeightClass="max-h-36"
               />
 
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Dòng nhắc chọn vai trò
+                  </label>
+                  <input
+                    type="text"
+                    value={form.coverPromptText}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        coverPromptText: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Nhãn góc thẻ Người học
+                  </label>
+                  <input
+                    type="text"
+                    value={form.coverLearnerBadge}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        coverLearnerBadge: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Nhãn góc thẻ Quản trị
+                  </label>
+                  <input
+                    type="text"
+                    value={form.coverAdminBadge}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        coverAdminBadge: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+              </div>
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600">
@@ -649,29 +876,28 @@ export function SiteContentManager({
                   />
                 </div>
               </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Ghi chú thêm trên Trang bìa (để trống để ẩn, hỗ trợ xuống dòng)
+                </label>
+                <textarea
+                  rows={2}
+                  value={form.coverNote}
+                  onChange={(e) =>
+                    setForm((s) => ({ ...s, coverNote: e.target.value }))
+                  }
+                  placeholder="VD: Thông báo lịch thi hoặc lưu ý truy cập..."
+                  className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                />
+              </div>
             </div>
 
             {/* Hero section */}
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Phần giới thiệu &amp; Banner Trang chủ
-                </h3>
-                <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={form.showHomeStats}
-                    onChange={(e) =>
-                      setForm((s) => ({
-                        ...s,
-                        showHomeStats: e.target.checked,
-                      }))
-                    }
-                    className="h-4 w-4 accent-blue-700"
-                  />
-                  <span>Hiển thị thanh thống kê cuối Trang chủ</span>
-                </label>
-              </div>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                Banner Trang chủ Người học
+              </h3>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
@@ -746,14 +972,149 @@ export function SiteContentManager({
                   />
                 </div>
               </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Ghi chú dưới 2 thẻ Trang chủ (để trống để ẩn, hỗ trợ xuống dòng)
+                </label>
+                <textarea
+                  rows={2}
+                  value={form.homeNote}
+                  onChange={(e) =>
+                    setForm((s) => ({ ...s, homeNote: e.target.value }))
+                  }
+                  placeholder="VD: Khuyến nghị học viên ôn tập trước khi vào thi thử..."
+                  className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-sm text-slate-900"
+                />
+              </div>
             </div>
 
-            {/* Practice & Exam cards */}
-            <div className="grid gap-4 lg:grid-cols-2">
+            {/* Study, Practice & Exam cards on Home */}
+            <div className="grid gap-4 lg:grid-cols-3">
+              {/* Study card */}
+              <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/30 p-4 space-y-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                  Thẻ Học (trên Trang chủ)
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">
+                      Tiêu đề thẻ *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.studyTitle}
+                      onChange={(e) =>
+                        setForm((s) => ({
+                          ...s,
+                          studyTitle: e.target.value,
+                        }))
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">
+                      Nhãn góc thẻ (để trống để ẩn)
+                    </label>
+                    <input
+                      type="text"
+                      value={form.studyBadge}
+                      onChange={(e) =>
+                        setForm((s) => ({
+                          ...s,
+                          studyBadge: e.target.value,
+                        }))
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Mô tả thẻ (để trống để ẩn)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={form.studyDescription}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        studyDescription: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-sm text-slate-900"
+                  />
+                </div>
+
+                <MediaInputField
+                  label="Ảnh / Ảnh động minh họa trong thẻ Học (tùy chọn)"
+                  value={form.studyImageUrl}
+                  onChange={(url) =>
+                    setForm((s) => ({ ...s, studyImageUrl: url }))
+                  }
+                  previewHeightClass="max-h-24"
+                />
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-slate-600">
+                      Danh sách dòng nổi bật
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => addBullet('studyBullets')}
+                      className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-200"
+                    >
+                      <Plus className="h-3 w-3" /> Thêm dòng
+                    </button>
+                  </div>
+                  {form.studyBullets.map((b, idx) => (
+                    <div key={idx} className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={b}
+                        onChange={(e) =>
+                          updateBullet('studyBullets', idx, e.target.value)
+                        }
+                        className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeBullet('studyBullets', idx)}
+                        className="rounded-lg border border-rose-200 bg-rose-50 px-2 text-rose-600 hover:bg-rose-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Chữ trên nút *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={form.studyButtonText}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        studyButtonText: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+              </div>
+
               {/* Practice card */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-blue-700">
-                  Thẻ &amp; Trang Ôn tập
+                  Thẻ Ôn tập (trên Trang chủ)
                 </h3>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
@@ -851,54 +1212,18 @@ export function SiteContentManager({
                   ))}
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600">
-                      Chữ trên nút *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={form.practiceButtonText}
-                      onChange={(e) =>
-                        setForm((s) => ({
-                          ...s,
-                          practiceButtonText: e.target.value,
-                        }))
-                      }
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600">
-                      Tiêu đề trang Ôn tập *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={form.practicePageTitle}
-                      onChange={(e) =>
-                        setForm((s) => ({
-                          ...s,
-                          practicePageTitle: e.target.value,
-                        }))
-                      }
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
-                    />
-                  </div>
-                </div>
-
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600">
-                    Mô tả đầu trang Ôn tập (để trống để ẩn)
+                    Chữ trên nút *
                   </label>
                   <input
                     type="text"
-                    value={form.practicePageSubtitle}
+                    required
+                    value={form.practiceButtonText}
                     onChange={(e) =>
                       setForm((s) => ({
                         ...s,
-                        practicePageSubtitle: e.target.value,
+                        practiceButtonText: e.target.value,
                       }))
                     }
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
@@ -909,7 +1234,7 @@ export function SiteContentManager({
               {/* Exam card */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-amber-700">
-                  Thẻ &amp; Trang Thi thử
+                  Thẻ Thi thử (trên Trang chủ)
                 </h3>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
@@ -1001,43 +1326,210 @@ export function SiteContentManager({
                   ))}
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600">
-                      Chữ trên nút *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={form.examButtonText}
-                      onChange={(e) =>
-                        setForm((s) => ({
-                          ...s,
-                          examButtonText: e.target.value,
-                        }))
-                      }
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600">
-                      Tiêu đề trang chọn đề thi *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={form.examSelectTitle}
-                      onChange={(e) =>
-                        setForm((s) => ({
-                          ...s,
-                          examSelectTitle: e.target.value,
-                        }))
-                      }
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
-                    />
-                  </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Chữ trên nút *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={form.examButtonText}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        examButtonText: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SUB-TAB 3: PRACTICE & EXAM PAGES + NOTES */}
+        {subTab === 'practice_exam' && (
+          <div className="space-y-5">
+            {/* Study & Practice Page Settings */}
+            <div className="rounded-xl border border-blue-200/80 bg-blue-50/40 p-4 space-y-4">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-blue-800">
+                Trang Học, Trang Ôn tập &amp; Ghi chú thanh tìm kiếm
+              </h3>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Tiêu đề trang Học *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={form.studyPageTitle}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        studyPageTitle: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                  />
                 </div>
 
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Mô tả đầu trang Học (để trống để ẩn)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.studyPageSubtitle}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        studyPageSubtitle: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Tiêu đề trang Ôn tập *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={form.practicePageTitle}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        practicePageTitle: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Mô tả đầu trang Ôn tập (để trống để ẩn)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.practicePageSubtitle}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        practicePageSubtitle: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Chữ gợi ý trong ô tìm kiếm (Placeholder)
+                </label>
+                <input
+                  type="text"
+                  value={form.practiceSearchPlaceholder}
+                  onChange={(e) =>
+                    setForm((s) => ({
+                      ...s,
+                      practiceSearchPlaceholder: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Ghi chú dưới thanh tìm kiếm — Trang Học (hỗ trợ nhiều dòng — để trống để ẩn)
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={form.studySearchNote}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        studySearchNote: e.target.value,
+                      }))
+                    }
+                    placeholder="Nhập hướng dẫn hoặc ghi chú hiển thị dưới thanh tìm kiếm ở Chế độ Học..."
+                    className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed text-slate-900 focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Ghi chú dưới thanh tìm kiếm — Trang Ôn tập (hỗ trợ nhiều dòng — để trống để ẩn)
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={form.practiceSearchNote}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        practiceSearchNote: e.target.value,
+                      }))
+                    }
+                    placeholder="Nhập hướng dẫn hoặc ghi chú hiển thị dưới thanh tìm kiếm ở Chế độ Ôn tập..."
+                    className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed text-slate-900 focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Ghi chú cuối trang Ôn tập (để trống để ẩn, hỗ trợ nhiều dòng)
+                </label>
+                <textarea
+                  rows={2}
+                  value={form.practiceBottomNote}
+                  onChange={(e) =>
+                    setForm((s) => ({
+                      ...s,
+                      practiceBottomNote: e.target.value,
+                    }))
+                  }
+                  placeholder="VD: Ghi chú bản quyền tài liệu hoặc liên hệ bộ phận đào tạo..."
+                  className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-sm text-slate-900"
+                />
+              </div>
+            </div>
+
+            {/* Exam Pages Settings */}
+            <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-4 space-y-4">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                Các màn hình &amp; Ghi chú trang Thi thử
+              </h3>
+
+              {/* Stage 1: Select */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Tiêu đề trang chọn đề thi *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={form.examSelectTitle}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        examSelectTitle: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600">
                     Mô tả đầu trang chọn đề thi (để trống để ẩn)
@@ -1055,11 +1547,192 @@ export function SiteContentManager({
                   />
                 </div>
               </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Ghi chú ở trang chọn hình thức thi (để trống để ẩn)
+                </label>
+                <textarea
+                  rows={2}
+                  value={form.examSelectNote}
+                  onChange={(e) =>
+                    setForm((s) => ({ ...s, examSelectNote: e.target.value }))
+                  }
+                  placeholder="VD: Lưu ý chọn đúng bậc thi trước khi bắt đầu..."
+                  className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-sm text-slate-900"
+                />
+              </div>
+
+              {/* Stage 2: Preview */}
+              <div className="border-t border-amber-200/70 pt-4 space-y-3">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">
+                      Nhãn màn hình xem trước đề *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.examPreviewBadge}
+                      onChange={(e) =>
+                        setForm((s) => ({
+                          ...s,
+                          examPreviewBadge: e.target.value,
+                        }))
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">
+                      Tiêu đề khung lưu ý trước khi thi
+                    </label>
+                    <input
+                      type="text"
+                      value={form.examPreviewNoteTitle}
+                      onChange={(e) =>
+                        setForm((s) => ({
+                          ...s,
+                          examPreviewNoteTitle: e.target.value,
+                        }))
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">
+                      Chữ nút bắt đầu thi *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.examStartButtonText}
+                      onChange={(e) =>
+                        setForm((s) => ({
+                          ...s,
+                          examStartButtonText: e.target.value,
+                        }))
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-slate-600">
+                      Các dòng lưu ý trước khi bấm Bắt đầu thi
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => addBullet('examPreviewNotes')}
+                      className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-200"
+                    >
+                      <Plus className="h-3 w-3" /> Thêm lưu ý
+                    </button>
+                  </div>
+                  {form.examPreviewNotes.map((note, idx) => (
+                    <div key={idx} className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={note}
+                        onChange={(e) =>
+                          updateBullet('examPreviewNotes', idx, e.target.value)
+                        }
+                        className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeBullet('examPreviewNotes', idx)}
+                        className="rounded-lg border border-rose-200 bg-rose-50 px-2 text-rose-600 hover:bg-rose-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Stage 3 & 4: Active Exam & Result */}
+              <div className="border-t border-amber-200/70 pt-4 space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Ghi chú nhỏ dưới bảng điều hướng khi đang thi (để trống để ẩn)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.examActiveNote}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        examActiveNote: e.target.value,
+                      }))
+                    }
+                    placeholder="VD: Không tải lại trang trong khi đang làm bài..."
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">
+                      Tiêu đề khi Đạt *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.examPassTitle}
+                      onChange={(e) =>
+                        setForm((s) => ({
+                          ...s,
+                          examPassTitle: e.target.value,
+                        }))
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">
+                      Tiêu đề khi Không đạt *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.examFailTitle}
+                      onChange={(e) =>
+                        setForm((s) => ({
+                          ...s,
+                          examFailTitle: e.target.value,
+                        }))
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Ghi chú trên màn hình kết quả sau khi nộp bài (để trống để ẩn)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={form.examResultNote}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        examResultNote: e.target.value,
+                      }))
+                    }
+                    placeholder="VD: Kết quả thi thử giúp đánh giá năng lực trước kỳ sát hạch chính thức..."
+                    className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-sm text-slate-900"
+                  />
+                </div>
+              </div>
             </div>
           </div>
         )}
 
-        {/* SUB-TAB 3: CUSTOM MEDIA BLOCKS */}
+        {/* SUB-TAB 4: CUSTOM MEDIA BLOCKS */}
         {subTab === 'blocks' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/70 p-4">
@@ -1220,7 +1893,7 @@ export function SiteContentManager({
           </div>
         )}
 
-        {/* SUB-TAB 4: TAXONOMY LABELS */}
+        {/* SUB-TAB 5: TAXONOMY LABELS */}
         {subTab === 'labels' && (
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
@@ -1368,9 +2041,83 @@ export function SiteContentManager({
           </div>
         )}
 
-        {/* SUB-TAB 5: ADMIN LABELS & FOOTER */}
+        {/* SUB-TAB 6: ADMIN LOGIN, ADMIN DASHBOARD & FOOTER */}
         {subTab === 'admin_footer' && (
           <div className="space-y-5">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Trang Đăng nhập Quản trị
+                </h3>
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={form.showDemoCredentials}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        showDemoCredentials: e.target.checked,
+                      }))
+                    }
+                    className="h-4 w-4 accent-blue-700"
+                  />
+                  <span>Hiện hộp gợi ý tài khoản dùng thử (MVP)</span>
+                </label>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Tiêu đề màn hình đăng nhập *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={form.adminLoginTitle}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        adminLoginTitle: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Mô tả ngắn dưới tiêu đề (để trống để ẩn)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.adminLoginSubtitle}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        adminLoginSubtitle: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Ghi chú tại trang Đăng nhập (để trống để ẩn)
+                </label>
+                <textarea
+                  rows={2}
+                  value={form.adminLoginNote}
+                  onChange={(e) =>
+                    setForm((s) => ({ ...s, adminLoginNote: e.target.value }))
+                  }
+                  placeholder="VD: Liên hệ quản trị viên đơn vị để được cấp quyền..."
+                  className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-sm text-slate-900"
+                />
+              </div>
+            </div>
+
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
                 Tiêu đề &amp; Các tab trang Quản trị
@@ -1391,7 +2138,7 @@ export function SiteContentManager({
                 />
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600">
                     Tên Tab 1 *
@@ -1460,6 +2207,23 @@ export function SiteContentManager({
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600">
                     Tên Tab 5 *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={form.adminTabBlueprint}
+                    onChange={(e) =>
+                      setForm((s) => ({
+                        ...s,
+                        adminTabBlueprint: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Tên Tab 6 *
                   </label>
                   <input
                     type="text"

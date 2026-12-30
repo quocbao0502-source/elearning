@@ -1,21 +1,27 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   Edit3,
+  Info,
   Plus,
   Power,
   Trash2,
   X,
 } from 'lucide-react';
+import { InlineSectionHeader } from './InlineSectionHeader';
 import type {
   ExamConfig,
   ExamSourceType,
+  ExamTrackOption,
   PassRuleType,
   Question,
   SiteContentConfig,
+  TaxonomyMatchMode,
 } from '../../types/quiz';
 import {
+  buildDefaultTeamTracks,
   extractUniqueCategoriesAndTags,
   getMatchingQuestionsForConfig,
   getRequiredCorrectCount,
@@ -27,6 +33,7 @@ interface ExamConfigManagerProps {
   categories: string[];
   tags: string[];
   siteContent: SiteContentConfig;
+  onSaveSiteContent: (content: SiteContentConfig) => boolean;
   onSaveConfig: (config: ExamConfig) => void;
   onDeleteConfig: (id: string) => void;
   onDeleteAllConfigs: () => void;
@@ -40,7 +47,10 @@ interface ConfigFormState {
   durationMinutes: number;
   sourceType: ExamSourceType;
   sourceCategories: string[];
+  categoryMatchMode: TaxonomyMatchMode;
   sourceTags: string[];
+  tagMatchMode: TaxonomyMatchMode;
+  tracks: ExamTrackOption[];
   passRuleType: PassRuleType;
   passValue: number;
   isActive: boolean;
@@ -53,7 +63,10 @@ const DEFAULT_CONFIG_FORM: ConfigFormState = {
   durationMinutes: 15,
   sourceType: 'all',
   sourceCategories: [],
+  categoryMatchMode: 'any',
   sourceTags: [],
+  tagMatchMode: 'any',
+  tracks: [],
   passRuleType: 'percent',
   passValue: 70,
   isActive: true,
@@ -65,6 +78,7 @@ export function ExamConfigManager({
   categories,
   tags,
   siteContent,
+  onSaveSiteContent,
   onSaveConfig,
   onDeleteConfig,
   onDeleteAllConfigs,
@@ -88,6 +102,14 @@ export function ExamConfigManager({
   const [formState, setFormState] =
     useState<ConfigFormState>(DEFAULT_CONFIG_FORM);
 
+  // Inline edit state for Exam page headings & notes shown to Learners
+  const [isEditingExamNotes, setIsEditingExamNotes] = useState(false);
+  const [examTitleDraft, setExamTitleDraft] = useState('');
+  const [examSubtitleDraft, setExamSubtitleDraft] = useState('');
+  const [examSelectNoteDraft, setExamSelectNoteDraft] = useState('');
+  const [examActiveNoteDraft, setExamActiveNoteDraft] = useState('');
+  const [examResultNoteDraft, setExamResultNoteDraft] = useState('');
+
   const openCreateModal = () => {
     setFormState(DEFAULT_CONFIG_FORM);
     setIsModalOpen(true);
@@ -102,7 +124,10 @@ export function ExamConfigManager({
       durationMinutes: cfg.durationMinutes,
       sourceType: cfg.sourceType,
       sourceCategories: cfg.sourceCategories,
+      categoryMatchMode: cfg.categoryMatchMode ?? 'any',
       sourceTags: cfg.sourceTags,
+      tagMatchMode: cfg.tagMatchMode ?? 'any',
+      tracks: cfg.tracks ?? [],
       passRuleType: cfg.passRuleType,
       passValue: cfg.passValue,
       isActive: cfg.isActive,
@@ -140,9 +165,18 @@ export function ExamConfigManager({
     return getMatchingQuestionsForConfig(questions, {
       sourceType: formState.sourceType,
       sourceCategories: formState.sourceCategories,
+      categoryMatchMode: formState.categoryMatchMode,
       sourceTags: formState.sourceTags,
+      tagMatchMode: formState.tagMatchMode,
     });
-  }, [questions, formState.sourceType, formState.sourceCategories, formState.sourceTags]);
+  }, [
+    questions,
+    formState.sourceType,
+    formState.sourceCategories,
+    formState.categoryMatchMode,
+    formState.sourceTags,
+    formState.tagMatchMode,
+  ]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -160,7 +194,12 @@ export function ExamConfigManager({
       sourceType: formState.sourceType,
       sourceCategories:
         formState.sourceType === 'all' ? [] : formState.sourceCategories,
+      categoryMatchMode:
+        formState.sourceType === 'all' ? 'any' : formState.categoryMatchMode,
       sourceTags: formState.sourceType === 'all' ? [] : formState.sourceTags,
+      tagMatchMode:
+        formState.sourceType === 'all' ? 'any' : formState.tagMatchMode,
+      tracks: formState.tracks,
       passRuleType: formState.passRuleType,
       passValue:
         formState.passRuleType === 'percent'
@@ -177,18 +216,20 @@ export function ExamConfigManager({
 
   return (
     <div>
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 sm:text-xl">
-            Cấu hình hình thức Thi thử ({configs.length})
-          </h2>
-          <p className="text-xs text-slate-500 sm:text-sm">
-            Thiết lập đề thi mẫu (Giữ bậc, Nâng bậc...), số câu, thời gian, nguồn câu hỏi và mức đạt
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Header with Inline Editable Heading & Note */}
+      <InlineSectionHeader
+        title={siteContent.adminExamsTitle}
+        countSuffix={`(${configs.length})`}
+        description={siteContent.adminExamsNote}
+        onSave={(nextTitle, nextDesc) =>
+          onSaveSiteContent({
+            ...siteContent,
+            adminExamsTitle: nextTitle,
+            adminExamsNote: nextDesc,
+          })
+        }
+        actions={
+          <>
           {configs.length > 0 && (
             <button
               type="button"
@@ -216,7 +257,158 @@ export function ExamConfigManager({
             <Plus className="h-4 w-4" />
             <span>Tạo hình thức thi mới</span>
           </button>
-        </div>
+          </>
+        }
+      />
+
+      {/* Inline Editable Exam Page Headings & Notes */}
+      <div className="evn-orbit-card evn-orbit-amber evn-orbit-sm mt-4 rounded-2xl border bg-amber-50/50 p-4">
+        <span aria-hidden="true" className="evn-orbit-ring" />
+        {isEditingExamNotes ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onSaveSiteContent({
+                ...siteContent,
+                examSelectTitle:
+                  examTitleDraft.trim() || siteContent.examSelectTitle,
+                examSelectSubtitle: examSubtitleDraft.trim(),
+                examSelectNote: examSelectNoteDraft.trim(),
+                examActiveNote: examActiveNoteDraft.trim(),
+                examResultNote: examResultNoteDraft.trim(),
+              });
+              setIsEditingExamNotes(false);
+            }}
+            className="space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wide text-amber-900">
+                Chỉnh sửa tiêu đề &amp; ghi chú hiển thị cho Người học ở Trang Thi thử
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsEditingExamNotes(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-white hover:text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Tiêu đề trang chọn đề Thi thử *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={examTitleDraft}
+                  onChange={(e) => setExamTitleDraft(e.target.value)}
+                  className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Mô tả ngắn đầu trang (để trống để ẩn)
+                </label>
+                <input
+                  type="text"
+                  value={examSubtitleDraft}
+                  onChange={(e) => setExamSubtitleDraft(e.target.value)}
+                  className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Ghi chú trang chọn đề thi
+                </label>
+                <textarea
+                  rows={2}
+                  value={examSelectNoteDraft}
+                  onChange={(e) => setExamSelectNoteDraft(e.target.value)}
+                  placeholder="Để trống để ẩn..."
+                  className="w-full rounded-xl border border-amber-200 bg-white p-2 text-xs text-slate-800"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Ghi chú khi đang làm bài
+                </label>
+                <textarea
+                  rows={2}
+                  value={examActiveNoteDraft}
+                  onChange={(e) => setExamActiveNoteDraft(e.target.value)}
+                  placeholder="Để trống để ẩn..."
+                  className="w-full rounded-xl border border-amber-200 bg-white p-2 text-xs text-slate-800"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Ghi chú màn hình kết quả
+                </label>
+                <textarea
+                  rows={2}
+                  value={examResultNoteDraft}
+                  onChange={(e) => setExamResultNoteDraft(e.target.value)}
+                  placeholder="Để trống để ẩn..."
+                  className="w-full rounded-xl border border-amber-200 bg-white p-2 text-xs text-slate-800"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsEditingExamNotes(false)}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-700"
+              >
+                <Check className="h-3.5 w-3.5" />
+                Lưu thay đổi
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-start gap-2 text-xs text-slate-700">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <div className="min-w-0 space-y-0.5">
+                <div className="font-bold text-slate-900">
+                  Tiêu đề &amp; Ghi chú trang Thi thử: &ldquo;{siteContent.examSelectTitle}&rdquo;
+                </div>
+                <p className="text-slate-600">
+                  {siteContent.examSelectNote ||
+                    siteContent.examSelectSubtitle ||
+                    '(Chưa có ghi chú thêm)'}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setExamTitleDraft(siteContent.examSelectTitle);
+                setExamSubtitleDraft(siteContent.examSelectSubtitle);
+                setExamSelectNoteDraft(siteContent.examSelectNote);
+                setExamActiveNoteDraft(siteContent.examActiveNote);
+                setExamResultNoteDraft(siteContent.examResultNote);
+                setIsEditingExamNotes(true);
+              }}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50"
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+              <span>Sửa đề mục / ghi chú Thi thử</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Config Cards */}
@@ -235,12 +427,13 @@ export function ExamConfigManager({
           return (
             <div
               key={cfg.id}
-              className={`flex flex-col justify-between rounded-2xl border p-5 shadow-xs transition-all ${
+              className={`evn-orbit-card ${cfg.isActive ? 'evn-orbit-spectrum' : 'evn-orbit-blue'} evn-orbit-sm flex flex-col justify-between rounded-2xl border p-5 shadow-xs transition-all ${
                 cfg.isActive
-                  ? 'border-slate-200 bg-white'
-                  : 'border-slate-200 bg-slate-50/80 opacity-80'
+                  ? 'bg-white'
+                  : 'bg-slate-50/80 opacity-80'
               }`}
             >
+              <span aria-hidden="true" className="evn-orbit-ring" />
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -572,9 +765,47 @@ export function ExamConfigManager({
                 {formState.sourceType === 'filtered' && (
                   <div className="mt-4 space-y-3 border-t border-slate-200 pt-3">
                     <div>
-                      <p className="mb-1.5 text-xs font-semibold text-slate-600">
-                        {siteContent.categoryLabel} (bỏ trống = lấy mọi mục):
-                      </p>
+                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-semibold text-slate-600">
+                          {siteContent.categoryLabel} (có thể chọn nhiều mục — bỏ trống = lấy mọi mục):
+                        </p>
+                        {formState.sourceCategories.length >= 2 && (
+                          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-[11px] font-semibold">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFormState((s) => ({
+                                  ...s,
+                                  categoryMatchMode: 'any',
+                                }))
+                              }
+                              className={`rounded-md px-2 py-0.5 ${
+                                formState.categoryMatchMode === 'any'
+                                  ? 'bg-blue-600 text-white'
+                                  : 'text-slate-500 hover:text-slate-800'
+                              }`}
+                            >
+                              Khớp 1 mục
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFormState((s) => ({
+                                  ...s,
+                                  categoryMatchMode: 'all',
+                                }))
+                              }
+                              className={`rounded-md px-2 py-0.5 ${
+                                formState.categoryMatchMode === 'all'
+                                  ? 'bg-blue-600 text-white'
+                                  : 'text-slate-500 hover:text-slate-800'
+                              }`}
+                            >
+                              Khớp đủ {formState.sourceCategories.length} mục
+                            </button>
+                          </div>
+                        )}
+                      </div>
                       <div className="flex flex-wrap gap-2">
                         {availableCategories.length === 0 ? (
                           <span className="text-xs text-slate-400">
@@ -595,7 +826,7 @@ export function ExamConfigManager({
                                     : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
                                 }`}
                               >
-                                {cat}
+                                {active ? `✓ ${cat}` : cat}
                               </button>
                             );
                           })
@@ -604,9 +835,47 @@ export function ExamConfigManager({
                     </div>
 
                     <div>
-                      <p className="mb-1.5 text-xs font-semibold text-slate-600">
-                        {siteContent.tagLabel} (bỏ trống = lấy mọi thẻ):
-                      </p>
+                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-semibold text-slate-600">
+                          {siteContent.tagLabel} (có thể chọn nhiều thẻ — bỏ trống = lấy mọi thẻ):
+                        </p>
+                        {formState.sourceTags.length >= 2 && (
+                          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-[11px] font-semibold">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFormState((s) => ({
+                                  ...s,
+                                  tagMatchMode: 'any',
+                                }))
+                              }
+                              className={`rounded-md px-2 py-0.5 ${
+                                formState.tagMatchMode === 'any'
+                                  ? 'bg-amber-500 text-white'
+                                  : 'text-slate-500 hover:text-slate-800'
+                              }`}
+                            >
+                              Khớp 1 thẻ
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFormState((s) => ({
+                                  ...s,
+                                  tagMatchMode: 'all',
+                                }))
+                              }
+                              className={`rounded-md px-2 py-0.5 ${
+                                formState.tagMatchMode === 'all'
+                                  ? 'bg-amber-500 text-white'
+                                  : 'text-slate-500 hover:text-slate-800'
+                              }`}
+                            >
+                              Khớp đủ {formState.sourceTags.length} thẻ
+                            </button>
+                          </div>
+                        )}
+                      </div>
                       <div className="flex flex-wrap gap-2">
                         {availableTags.length === 0 ? (
                           <span className="text-xs text-slate-400">
@@ -626,13 +895,238 @@ export function ExamConfigManager({
                                     : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
                                 }`}
                               >
-                                {tag}
+                                {active ? `✓ ${tag}` : tag}
                               </button>
                             );
                           })
                         )}
                       </div>
                     </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Team Sub-options (Tracks) inside this Exam */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      Các đội / lựa chọn con khi chọn hình thức này ({formState.tracks.length})
+                    </label>
+                    <p className="text-[11px] text-slate-500">
+                      VD: 1 - Đội Thi công sửa chữa điện nóng, 2 - Đội Xây lắp/ Quản lý vận hành
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {formState.tracks.length === 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormState((s) => ({
+                            ...s,
+                            tracks: buildDefaultTeamTracks({
+                              sourceType: s.sourceType,
+                              sourceCategories: s.sourceCategories,
+                              categoryMatchMode: s.categoryMatchMode,
+                              sourceTags: s.sourceTags,
+                              tagMatchMode: s.tagMatchMode,
+                            }),
+                          }))
+                        }
+                        className="rounded-lg bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-200"
+                      >
+                        + Tạo 2 đội mặc định
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFormState((s) => ({
+                          ...s,
+                          tracks: [
+                            ...s.tracks,
+                            {
+                              id: `track-${Date.now()}`,
+                              name: `Đội thi #${s.tracks.length + 1}`,
+                              description: '',
+                              sourceType: 'filtered',
+                              sourceCategories: [],
+                              categoryMatchMode: 'any',
+                              sourceTags: s.sourceTags,
+                              tagMatchMode: s.tagMatchMode,
+                              excludeCategories: [],
+                            },
+                          ],
+                        }))
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg bg-blue-100 px-2.5 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-200"
+                    >
+                      <Plus className="h-3 w-3" /> Thêm đội
+                    </button>
+                  </div>
+                </div>
+
+                {formState.tracks.length > 0 && (
+                  <div className="space-y-3">
+                    {formState.tracks.map((track, tIdx) => {
+                      const trackMatchCount = getMatchingQuestionsForConfig(
+                        questions,
+                        track
+                      ).length;
+
+                      const toggleTrackCategory = (cat: string) => {
+                        setFormState((s) => ({
+                          ...s,
+                          tracks: s.tracks.map((tr, i) => {
+                            if (i !== tIdx) return tr;
+                            const nextCats = tr.sourceCategories.includes(cat)
+                              ? tr.sourceCategories.filter((c) => c !== cat)
+                              : [...tr.sourceCategories, cat];
+                            return {
+                              ...tr,
+                              sourceType:
+                                nextCats.length > 0 || tr.sourceTags.length > 0
+                                  ? 'filtered'
+                                  : 'all',
+                              sourceCategories: nextCats,
+                            };
+                          }),
+                        }));
+                      };
+
+                      const toggleTrackExclude = (cat: string) => {
+                        setFormState((s) => ({
+                          ...s,
+                          tracks: s.tracks.map((tr, i) => {
+                            if (i !== tIdx) return tr;
+                            const current = tr.excludeCategories ?? [];
+                            const next = current.includes(cat)
+                              ? current.filter((c) => c !== cat)
+                              : [...current, cat];
+                            return { ...tr, excludeCategories: next };
+                          }),
+                        }));
+                      };
+
+                      return (
+                        <div
+                          key={track.id}
+                          className="rounded-xl border border-slate-200 bg-white p-3 space-y-2.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-800">
+                              Lựa chọn #{tIdx + 1}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                Khớp {trackMatchCount} câu
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setFormState((s) => ({
+                                    ...s,
+                                    tracks: s.tracks.filter((_, i) => i !== tIdx),
+                                  }))
+                                }
+                                className="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-100"
+                              >
+                                Xóa đội
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            <input
+                              type="text"
+                              required
+                              value={track.name}
+                              onChange={(e) =>
+                                setFormState((s) => ({
+                                  ...s,
+                                  tracks: s.tracks.map((tr, i) =>
+                                    i === tIdx
+                                      ? { ...tr, name: e.target.value }
+                                      : tr
+                                  ),
+                                }))
+                              }
+                              placeholder="Tên đội thi..."
+                              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                            />
+                            <input
+                              type="text"
+                              value={track.description || ''}
+                              onChange={(e) =>
+                                setFormState((s) => ({
+                                  ...s,
+                                  tracks: s.tracks.map((tr, i) =>
+                                    i === tIdx
+                                      ? { ...tr, description: e.target.value }
+                                      : tr
+                                  ),
+                                }))
+                              }
+                              placeholder="Mô tả ngắn..."
+                              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700"
+                            />
+                          </div>
+
+                          <div>
+                            <p className="mb-1 text-[11px] font-semibold text-slate-500">
+                              Lấy từ {siteContent.categoryLabel.toLowerCase()} (bỏ trống = mọi nhóm):
+                            </p>
+                            <div className="flex flex-wrap gap-1">
+                              {availableCategories.map((cat) => {
+                                const active =
+                                  track.sourceCategories.includes(cat);
+                                return (
+                                  <button
+                                    key={cat}
+                                    type="button"
+                                    onClick={() => toggleTrackCategory(cat)}
+                                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                                      active
+                                        ? 'border-blue-600 bg-blue-600 text-white'
+                                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                                    }`}
+                                  >
+                                    {active ? `✓ ${cat}` : cat}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div>
+                            <p className="mb-1 text-[11px] font-semibold text-slate-500">
+                              Loại trừ nhóm (tùy chọn, VD: Hotline):
+                            </p>
+                            <div className="flex flex-wrap gap-1">
+                              {availableCategories.map((cat) => {
+                                const excluded = (
+                                  track.excludeCategories ?? []
+                                ).includes(cat);
+                                return (
+                                  <button
+                                    key={cat}
+                                    type="button"
+                                    onClick={() => toggleTrackExclude(cat)}
+                                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                                      excluded
+                                        ? 'border-rose-500 bg-rose-500 text-white'
+                                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                                    }`}
+                                  >
+                                    {excluded ? `✕ ${cat}` : cat}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>

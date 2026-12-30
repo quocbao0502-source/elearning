@@ -1,16 +1,19 @@
 import {
   ArrowRight,
   BookOpen,
+  BookOpenCheck,
   CheckCircle2,
   ClipboardCheck,
   Clock,
   Database,
+  Info,
   Layers,
-  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import type { SiteContentConfig } from '../../types/quiz';
 import { shouldRenderScenicBackground } from '../../utils/backgroundScene';
+import { getFrostedCardStyle } from '../../utils/theme';
+import { AnimatedEvnEmblem } from '../AnimatedEvnEmblem';
 import { CustomBlocksRenderer } from './CustomBlocksRenderer';
 
 interface UserHomeProps {
@@ -18,6 +21,7 @@ interface UserHomeProps {
   activeExamCount: number;
   categoryCount: number;
   siteContent: SiteContentConfig;
+  onStartStudy: () => void;
   onStartPractice: () => void;
   onStartExam: () => void;
 }
@@ -27,10 +31,12 @@ export function UserHome({
   activeExamCount,
   categoryCount,
   siteContent,
+  onStartStudy,
   onStartPractice,
   onStartExam,
 }: UserHomeProps) {
   const showScenicBg = shouldRenderScenicBackground(siteContent);
+  const frostedStyle = getFrostedCardStyle(siteContent.cardOpacity);
   const emblemSrc = siteContent.coverImageUrl || '/images/evn-cover-emblem.jpg';
   const isDefaultEmblem = emblemSrc === '/images/evn-cover-emblem.jpg';
   const hasHeroText =
@@ -58,13 +64,14 @@ export function UserHome({
 
         {/* Balanced left-anchored layout so bottom-right "HỌC TẬP - ĐÀO TẠO" illustration stays unobstructed */}
         <div className="grid items-start gap-6 md:grid-cols-12">
-          <div className="space-y-5 md:col-span-8 lg:col-span-8 xl:col-span-7">
+          <div className="space-y-5 md:col-span-9 lg:col-span-9 xl:col-span-8">
             {/* Compact Scenic EVN Navy Hero Banner */}
             {hasHeroText && (
-              <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#071836] via-[#0F2C5C] to-[#174082] p-5 text-white shadow-[0_20px_50px_-15px_rgba(15,43,91,0.42)] sm:p-6">
+              <section className="evn-orbit-card evn-orbit-spectrum relative rounded-3xl border bg-gradient-to-br from-[#071836] via-[#0F2C5C] to-[#174082] p-5 text-white shadow-[0_20px_50px_-15px_rgba(15,43,91,0.42)] sm:p-6">
+                <span aria-hidden="true" className="evn-orbit-ring" />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0"
+                  className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
                   style={{
                     backgroundImage:
                       'radial-gradient(circle at 85% 25%, rgba(245, 158, 11, 0.22), transparent 45%), radial-gradient(circle at 15% 85%, rgba(56, 189, 248, 0.18), transparent 45%), linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px)',
@@ -123,37 +130,96 @@ export function UserHome({
                         />
                       </div>
                     ) : (
-                      <div className="relative flex items-center justify-center animate-evn-float">
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute -inset-2.5 rounded-full border border-dashed border-amber-300/35 animate-evn-spin-slow"
-                        />
-                        {isDefaultEmblem ? (
-                          <div className="h-28 w-28 overflow-hidden rounded-full border-2 border-amber-400/80 bg-[#081936] shadow-[0_12px_32px_-6px_rgba(245,158,11,0.45)] sm:h-32 sm:w-32">
-                            <img
-                              src={emblemSrc}
-                              alt={siteContent.brandName}
-                              className="h-full w-full scale-[1.075] object-cover object-center select-none"
-                            />
-                          </div>
-                        ) : (
-                          <div className="overflow-hidden rounded-2xl border border-amber-300/40 bg-white/10 p-1.5 shadow-lg">
-                            <img
-                              src={emblemSrc}
-                              alt={siteContent.brandName}
-                              className="max-h-32 w-auto rounded-xl object-contain"
-                            />
-                          </div>
-                        )}
-                      </div>
+                      <AnimatedEvnEmblem
+                        src={emblemSrc}
+                        alt={siteContent.brandName}
+                        isDefaultEmblem={isDefaultEmblem}
+                        size="sm"
+                      />
                     )}
                   </div>
                 </div>
               </section>
             )}
 
-            {/* 2 Frosted Mode Cards */}
-            <div className="grid gap-4 sm:grid-cols-2">
+            {/* 3 Frosted Mode Cards: Học, Ôn tập, Thi thử */}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {/* Card 0: Học (Xem đáp án trực tiếp) */}
+              <div
+                onClick={onStartStudy}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onStartStudy();
+                  }
+                }}
+                style={frostedStyle}
+                className="evn-orbit-card evn-orbit-orbs evn-orbit-emerald group relative flex flex-col justify-between rounded-3xl border p-5 shadow-[0_14px_36px_-14px_rgba(5,150,105,0.24)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_22px_48px_-14px_rgba(16,185,129,0.34)] focus:outline-none focus:ring-4 focus:ring-emerald-100"
+              >
+                <span aria-hidden="true" className="evn-orbit-ring" />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+                >
+                  <div className="absolute -right-10 -top-10 h-28 w-28 rounded-full bg-emerald-100/70 blur-2xl transition-transform duration-300 group-hover:scale-125" />
+                </div>
+
+                <div className="relative">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-md shadow-emerald-600/25 transition-transform duration-200 group-hover:scale-105">
+                      <BookOpenCheck className="h-5 w-5" />
+                    </div>
+                    {siteContent.studyBadge && (
+                      <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                        {siteContent.studyBadge}
+                      </span>
+                    )}
+                  </div>
+
+                  {siteContent.studyImageUrl && (
+                    <div className="mt-3 overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
+                      <img
+                        src={siteContent.studyImageUrl}
+                        alt={siteContent.studyTitle}
+                        className="max-h-28 w-full object-contain"
+                      />
+                    </div>
+                  )}
+
+                  <h2 className="mt-4 text-xl font-extrabold tracking-tight text-slate-900">
+                    {siteContent.studyTitle}
+                  </h2>
+                  {siteContent.studyDescription && (
+                    <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                      {siteContent.studyDescription}
+                    </p>
+                  )}
+
+                  {siteContent.studyBullets.length > 0 && (
+                    <ul className="mt-4 space-y-2 text-xs text-slate-700">
+                      {siteContent.studyBullets.map((bullet, idx) => (
+                        <li key={idx} className="flex items-center gap-2">
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                          <span>{bullet}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="relative mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-4">
+                  <span className="text-xs font-semibold text-slate-500">
+                    {totalQuestions} câu sẵn sàng
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 transition-all group-hover:shadow-md group-hover:brightness-105">
+                    {siteContent.studyButtonText}
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </span>
+                </div>
+              </div>
+
               {/* Card 1: Ôn tập */}
               <div
                 onClick={onStartPractice}
@@ -165,13 +231,16 @@ export function UserHome({
                     onStartPractice();
                   }
                 }}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/90 bg-white/92 p-5 shadow-[0_14px_36px_-14px_rgba(30,64,175,0.18)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1.5 hover:border-blue-400 hover:bg-white/97 hover:shadow-[0_22px_44px_-14px_rgba(37,99,235,0.25)] focus:outline-none focus:ring-4 focus:ring-blue-100 sm:p-6"
+                style={frostedStyle}
+                className="evn-orbit-card evn-orbit-orbs evn-orbit-blue group relative flex flex-col justify-between rounded-3xl border p-5 shadow-[0_14px_36px_-14px_rgba(30,64,175,0.24)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_22px_48px_-14px_rgba(37,99,235,0.34)] focus:outline-none focus:ring-4 focus:ring-blue-100 sm:p-6"
               >
-                <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-blue-600 via-sky-500 to-indigo-600" />
+                <span aria-hidden="true" className="evn-orbit-ring" />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-blue-100/70 blur-2xl transition-transform duration-300 group-hover:scale-125"
-                />
+                  className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+                >
+                  <div className="absolute -right-10 -top-10 h-28 w-28 rounded-full bg-blue-100/70 blur-2xl transition-transform duration-300 group-hover:scale-125" />
+                </div>
 
                 <div className="relative">
                   <div className="flex items-center justify-between gap-2">
@@ -238,13 +307,16 @@ export function UserHome({
                     onStartExam();
                   }
                 }}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/90 bg-white/92 p-5 shadow-[0_14px_36px_-14px_rgba(217,119,6,0.18)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1.5 hover:border-amber-400 hover:bg-white/97 hover:shadow-[0_22px_44px_-14px_rgba(217,119,6,0.25)] focus:outline-none focus:ring-4 focus:ring-amber-100 sm:p-6"
+                style={frostedStyle}
+                className="evn-orbit-card evn-orbit-orbs evn-orbit-amber group relative flex flex-col justify-between rounded-3xl border p-5 shadow-[0_14px_36px_-14px_rgba(217,119,6,0.24)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_22px_48px_-14px_rgba(249,115,22,0.34)] focus:outline-none focus:ring-4 focus:ring-amber-100 sm:p-6"
               >
-                <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500" />
+                <span aria-hidden="true" className="evn-orbit-ring" />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-amber-100/75 blur-2xl transition-transform duration-300 group-hover:scale-125"
-                />
+                  className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+                >
+                  <div className="absolute -right-10 -top-10 h-28 w-28 rounded-full bg-amber-100/75 blur-2xl transition-transform duration-300 group-hover:scale-125" />
+                </div>
 
                 <div className="relative">
                   <div className="flex items-center justify-between gap-2">
@@ -301,56 +373,20 @@ export function UserHome({
               </div>
             </div>
 
-            {/* Compact 3-Pillar Frosted Stats Strip */}
-            {siteContent.showHomeStats && (
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="flex items-center gap-3 rounded-2xl border border-white/85 bg-white/88 px-3.5 py-3 shadow-2xs backdrop-blur-md">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
-                    <Layers className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0 text-xs">
-                    <div className="truncate font-extrabold text-slate-900">
-                      {categoryCount} {siteContent.categoryLabel.toLowerCase()}
-                    </div>
-                    <div className="truncate text-slate-500">
-                      Phân bậc nghề rõ ràng
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 rounded-2xl border border-white/85 bg-white/88 px-3.5 py-3 shadow-2xs backdrop-blur-md">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-                    <Database className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0 text-xs">
-                    <div className="truncate font-extrabold text-slate-900">
-                      {totalQuestions} câu trắc nghiệm
-                    </div>
-                    <div className="truncate text-slate-500">
-                      Đã tự động lọc trùng
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 rounded-2xl border border-white/85 bg-white/88 px-3.5 py-3 shadow-2xs backdrop-blur-md">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                    <ShieldCheck className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0 text-xs">
-                    <div className="truncate font-extrabold text-slate-900">
-                      Đồng bộ {siteContent.navAdminLabel}
-                    </div>
-                    <div className="truncate text-slate-500">
-                      Cập nhật theo thời gian thực
-                    </div>
-                  </div>
-                </div>
+            {siteContent.homeNote && (
+              <div
+                style={frostedStyle}
+                className="evn-orbit-card evn-orbit-blue evn-orbit-sm flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm leading-relaxed text-slate-700 shadow-xs backdrop-blur-md"
+              >
+                <span aria-hidden="true" className="evn-orbit-ring" />
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+                <div className="whitespace-pre-line">{siteContent.homeNote}</div>
               </div>
             )}
           </div>
 
           {/* Right Column kept clean so the bottom-right "HỌC TẬP - ĐÀO TẠO" illustration stands out clearly */}
-          <div className="hidden md:block md:col-span-4 lg:col-span-4 xl:col-span-5" />
+          <div className="hidden md:block md:col-span-3 lg:col-span-3 xl:col-span-4" />
         </div>
 
         <CustomBlocksRenderer

@@ -35,6 +35,44 @@ export interface UploadedFileRecord {
 
 export type ExamSourceType = 'all' | 'filtered';
 export type PassRuleType = 'percent' | 'count';
+export type TaxonomyMatchMode = 'any' | 'all';
+
+export interface ExamCategoryQuota {
+  category: string;
+  count: number;
+}
+
+export interface ExamSectionConfig {
+  id: string;
+  title: string;
+  description?: string;
+  /** Undefined = inherit parent/track questionCount (adjusted by Admin as before) */
+  questionCount?: number;
+  sourceType: ExamSourceType;
+  sourceCategories: string[];
+  categoryMatchMode?: TaxonomyMatchMode;
+  sourceTags: string[];
+  tagMatchMode?: TaxonomyMatchMode;
+  excludeCategories?: string[];
+  categoryQuotas?: ExamCategoryQuota[];
+}
+
+export interface ExamTrackOption {
+  id: string;
+  name: string;
+  description?: string;
+  sourceType: ExamSourceType;
+  sourceCategories: string[];
+  categoryMatchMode?: TaxonomyMatchMode;
+  sourceTags: string[];
+  tagMatchMode?: TaxonomyMatchMode;
+  excludeCategories?: string[];
+  categoryQuotas?: ExamCategoryQuota[];
+  sections?: ExamSectionConfig[];
+  questionCount?: number;
+  durationMinutes?: number;
+  passValue?: number;
+}
 
 export interface ExamConfig {
   id: string;
@@ -44,7 +82,13 @@ export interface ExamConfig {
   durationMinutes: number;
   sourceType: ExamSourceType;
   sourceCategories: string[]; // Nếu rỗng khi filtered thì không lọc theo category
+  categoryMatchMode?: TaxonomyMatchMode;
   sourceTags: string[];       // Nếu rỗng khi filtered thì không lọc theo tag
+  tagMatchMode?: TaxonomyMatchMode;
+  excludeCategories?: string[];
+  categoryQuotas?: ExamCategoryQuota[]; // Phân bổ số lượng câu hỏi theo từng nhóm kiến thức đã gắn
+  sections?: ExamSectionConfig[]; // Cấu hình nhiều phần thi cố định thứ tự (VD: Phần 1 Hotline + Phần 2 Lý thuyết & Bài tập)
+  tracks?: ExamTrackOption[]; // Tùy chọn đội thi con bên trong kỳ thi (VD: Điện nóng / Xây lắp-QLVH)
   passRuleType: PassRuleType;
   passValue: number;          // % (0-100) nếu passRuleType === 'percent', hoặc số câu đúng nếu 'count'
   isActive: boolean;
@@ -52,15 +96,17 @@ export interface ExamConfig {
   updatedAt: string;
 }
 
-/** Câu hỏi đã xáo trộn thứ tự đáp án dùng trong 1 lượt thi thử */
+/** Câu hỏi dùng trong 1 lượt thi thử (giữ nguyên thứ tự đáp án A/B/C/D) */
 export interface ShuffledExamQuestion {
   originalQuestion: Question;
   displayOptions: Array<{
-    key: OptionKey;       // Nhãn hiển thị A, B, C, D sau khi trộn
+    key: OptionKey;       // Nhãn hiển thị A, B, C, D giữ nguyên thứ tự gốc
     originalKey: OptionKey;
     text: string;
   }>;
   correctDisplayKey: OptionKey;
+  sectionId?: string;
+  sectionTitle?: string;
 }
 
 export interface ExamSessionResult {
@@ -81,6 +127,8 @@ export interface ExamSessionResult {
 
 export type BackgroundMode = 'default' | 'color' | 'image';
 export type BackgroundSizeMode = 'cover' | 'contain' | 'repeat';
+export type AccentTheme = 'blue' | 'indigo' | 'emerald' | 'amber' | 'slate';
+export type QuestionFontScale = 'normal' | 'large' | 'xlarge';
 export type MediaBlockPlacement =
   | 'home_top'
   | 'home_bottom'
@@ -101,15 +149,24 @@ export interface SiteContentConfig {
   brandBadge: string;
   brandSubtitle: string;
   brandLogoUrl: string;
+  navCoverLabel: string;
   navUserLabel: string;
   navAdminLabel: string;
+  accentTheme: AccentTheme;
+  questionFontScale: QuestionFontScale;
+  cardOpacity: number;
   showCoverPage: boolean;
+  coverHeaderCredit: string;
   coverBadge: string;
   coverTitle: string;
   coverSubtitle: string;
   coverImageUrl: string;
+  coverPromptText: string;
+  coverLearnerBadge: string;
   coverLearnerDescription: string;
+  coverAdminBadge: string;
   coverAdminDescription: string;
+  coverNote: string;
   backgroundMode: BackgroundMode;
   backgroundColor: string;
   backgroundImageUrl: string;
@@ -120,6 +177,16 @@ export interface SiteContentConfig {
   homeDescription: string;
   homeHeroImageUrl: string;
   homeHeroImageHeight: number;
+  homeNote: string;
+  studyBadge: string;
+  studyTitle: string;
+  studyDescription: string;
+  studyBullets: string[];
+  studyButtonText: string;
+  studyImageUrl: string;
+  studyPageTitle: string;
+  studyPageSubtitle: string;
+  studySearchNote: string;
   practiceBadge: string;
   practiceTitle: string;
   practiceDescription: string;
@@ -128,6 +195,9 @@ export interface SiteContentConfig {
   practiceImageUrl: string;
   practicePageTitle: string;
   practicePageSubtitle: string;
+  practiceSearchPlaceholder: string;
+  practiceSearchNote: string;
+  practiceBottomNote: string;
   examBadge: string;
   examTitle: string;
   examDescription: string;
@@ -136,6 +206,15 @@ export interface SiteContentConfig {
   examImageUrl: string;
   examSelectTitle: string;
   examSelectSubtitle: string;
+  examSelectNote: string;
+  examPreviewBadge: string;
+  examPreviewNoteTitle: string;
+  examPreviewNotes: string[];
+  examStartButtonText: string;
+  examActiveNote: string;
+  examPassTitle: string;
+  examFailTitle: string;
+  examResultNote: string;
   showHomeStats: boolean;
   customBlocks: CustomMediaBlock[];
   categoryLabel: string;
@@ -146,11 +225,22 @@ export interface SiteContentConfig {
   tagAllLabel: string;
   taxonomySectionTitle: string;
   taxonomySectionDescription: string;
+  adminLoginTitle: string;
+  adminLoginSubtitle: string;
+  adminLoginNote: string;
+  showDemoCredentials: boolean;
   adminTitle: string;
   adminTabQuestions: string;
   adminTabFiles: string;
   adminTabCategories: string;
   adminTabExams: string;
+  adminTabBlueprint: string;
   adminTabContent: string;
+  adminQuestionsTitle: string;
+  adminQuestionsNote: string;
+  adminFilesTitle: string;
+  adminFilesNote: string;
+  adminExamsTitle: string;
+  adminExamsNote: string;
   footerText: string;
 }

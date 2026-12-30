@@ -22,8 +22,9 @@ export function CustomBlocksRenderer({
       {visibleBlocks.map((block) => (
         <div
           key={block.id}
-          className="overflow-hidden rounded-2xl border border-slate-200 bg-white/95 p-5 shadow-xs backdrop-blur-xs sm:p-6"
+          className="evn-orbit-card evn-orbit-spectrum evn-orbit-sm rounded-2xl border bg-white/95 p-5 shadow-xs backdrop-blur-xs sm:p-6"
         >
+          <span aria-hidden="true" className="evn-orbit-ring" />
           <div className="flex flex-col gap-4 md:flex-row md:items-center">
             {block.imageUrl && (
               <div className="shrink-0 overflow-hidden rounded-xl border border-slate-100 bg-slate-50 md:max-w-xs">

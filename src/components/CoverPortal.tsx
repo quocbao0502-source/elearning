@@ -1,19 +1,14 @@
 import {
   ArrowRight,
   BookOpenCheck,
-  ClipboardCheck,
-  Database,
-  Layers,
   ShieldCheck,
   Sparkles,
   Zap,
 } from 'lucide-react';
 import type { SiteContentConfig } from '../types/quiz';
+import { AnimatedEvnEmblem } from './AnimatedEvnEmblem';
 
 interface CoverPortalProps {
-  totalQuestions: number;
-  activeExamCount: number;
-  categoryCount: number;
   isAdminAuthenticated: boolean;
   siteContent: SiteContentConfig;
   onEnterLearner: () => void;
@@ -36,9 +31,6 @@ function renderSplitCoverTitle(title: string) {
 }
 
 export function CoverPortal({
-  totalQuestions,
-  activeExamCount,
-  categoryCount,
   isAdminAuthenticated,
   siteContent,
   onEnterLearner,
@@ -95,20 +87,10 @@ export function CoverPortal({
             </div>
           </div>
 
-          {siteContent.showHomeStats && (
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3 py-1.5 font-semibold text-slate-100">
-                <Database className="h-3.5 w-3.5 text-amber-300" />
-                {totalQuestions} câu hỏi
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3 py-1.5 font-semibold text-slate-100">
-                <ClipboardCheck className="h-3.5 w-3.5 text-sky-300" />
-                {activeExamCount} đề thi
-              </span>
-              <span className="hidden items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3 py-1.5 font-semibold text-slate-100 sm:inline-flex">
-                <Layers className="h-3.5 w-3.5 text-emerald-300" />
-                {categoryCount} nhóm kiến thức
-              </span>
+          {siteContent.coverHeaderCredit && (
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-white/8 px-3.5 py-1.5 text-xs font-semibold text-amber-100 shadow-2xs backdrop-blur-xs">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+              <span>{siteContent.coverHeaderCredit}</span>
             </div>
           )}
         </div>
@@ -117,38 +99,14 @@ export function CoverPortal({
       {/* Main Cover Content */}
       <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 items-center px-4 py-8 sm:px-6 lg:py-12">
         <div className="grid w-full items-center gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* Left Column: Crisp EVN Emblem Showcase */}
+          {/* Left Column: Animated EVN Emblem Showcase */}
           <div className="flex flex-col items-center justify-center lg:col-span-5">
-            <div className="relative flex items-center justify-center animate-evn-float">
-              {/* Ambient electric aura behind the emblem */}
-              <div
-                aria-hidden="true"
-                className="absolute -inset-6 rounded-full bg-gradient-to-tr from-amber-500/25 via-blue-500/20 to-amber-300/25 blur-2xl"
-              />
-              {/* Precision dashed outer ring */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -inset-4 rounded-full border border-dashed border-amber-300/35 animate-evn-spin-slow"
-              />
-
-              {isDefaultEmblem ? (
-                <div className="relative h-72 w-72 overflow-hidden rounded-full border-[3px] border-amber-400/80 bg-[#081936] shadow-[0_24px_65px_-10px_rgba(245,158,11,0.35)] ring-4 ring-white/10 sm:h-88 sm:w-88 lg:h-[23rem] lg:w-[23rem]">
-                  <img
-                    src={coverImage}
-                    alt={siteContent.coverTitle || siteContent.brandName}
-                    className="h-full w-full scale-[1.075] object-cover object-center select-none"
-                  />
-                </div>
-              ) : (
-                <div className="relative overflow-hidden rounded-3xl border border-amber-300/40 bg-white/8 p-3 shadow-2xl backdrop-blur-xs">
-                  <img
-                    src={coverImage}
-                    alt={siteContent.coverTitle || siteContent.brandName}
-                    className="max-h-80 w-auto rounded-2xl object-contain sm:max-h-96"
-                  />
-                </div>
-              )}
-            </div>
+            <AnimatedEvnEmblem
+              src={coverImage}
+              alt={siteContent.coverTitle || siteContent.brandName}
+              isDefaultEmblem={isDefaultEmblem}
+              size="lg"
+            />
           </div>
 
           {/* Right Column: Headline & Role Selection */}
@@ -175,7 +133,7 @@ export function CoverPortal({
             {/* Role Choice Prompt Label */}
             <div className="mt-8 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-300/90">
               <span className="h-px w-6 bg-amber-400/60" />
-              <span>Chọn vai trò truy cập hệ thống</span>
+              <span>{siteContent.coverPromptText}</span>
             </div>
 
             {/* Dual Role Selection Cards */}
@@ -184,20 +142,25 @@ export function CoverPortal({
               <button
                 type="button"
                 onClick={onEnterLearner}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-blue-400/50 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-6 text-left shadow-xl shadow-blue-950/50 transition-all duration-200 hover:-translate-y-1 hover:border-amber-300 hover:shadow-2xl hover:shadow-blue-900/60 focus:outline-none focus:ring-4 focus:ring-blue-400/40"
+                className="evn-orbit-card evn-orbit-blue group relative flex flex-col justify-between rounded-2xl border bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-6 text-left shadow-xl shadow-blue-950/50 transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl hover:shadow-blue-900/60 focus:outline-none focus:ring-4 focus:ring-blue-400/40"
               >
+                <span aria-hidden="true" className="evn-orbit-ring" />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-white/10 blur-xl transition-transform duration-300 group-hover:scale-125"
-                />
+                  className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+                >
+                  <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-white/10 blur-xl transition-transform duration-300 group-hover:scale-125" />
+                </div>
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 text-amber-300 ring-1 ring-white/25 backdrop-blur-xs transition-colors group-hover:bg-amber-400 group-hover:text-slate-950">
                       <BookOpenCheck className="h-6 w-6" />
                     </div>
-                    <span className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-blue-100">
-                      Ôn tập &amp; Thi thử
-                    </span>
+                    {siteContent.coverLearnerBadge && (
+                      <span className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-blue-100">
+                        {siteContent.coverLearnerBadge}
+                      </span>
+                    )}
                   </div>
 
                   <h2 className="mt-5 text-2xl font-extrabold tracking-tight text-white">
@@ -221,12 +184,15 @@ export function CoverPortal({
               <button
                 type="button"
                 onClick={onEnterAdmin}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-amber-400/35 bg-[#0B1E3D]/90 p-6 text-left shadow-xl shadow-black/35 backdrop-blur-md transition-all duration-200 hover:-translate-y-1 hover:border-amber-300 hover:bg-[#0F274E] hover:shadow-2xl focus:outline-none focus:ring-4 focus:ring-amber-400/30"
+                className="evn-orbit-card evn-orbit-amber group relative flex flex-col justify-between rounded-2xl border bg-[#0B1E3D]/90 p-6 text-left shadow-xl shadow-black/35 backdrop-blur-md transition-all duration-200 hover:-translate-y-1 hover:bg-[#0F274E] hover:shadow-2xl focus:outline-none focus:ring-4 focus:ring-amber-400/30"
               >
+                <span aria-hidden="true" className="evn-orbit-ring" />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-amber-400/10 blur-xl transition-transform duration-300 group-hover:scale-125"
-                />
+                  className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+                >
+                  <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-amber-400/10 blur-xl transition-transform duration-300 group-hover:scale-125" />
+                </div>
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-400/15 text-amber-300 transition-colors group-hover:bg-amber-400 group-hover:text-slate-950">
@@ -239,7 +205,7 @@ export function CoverPortal({
                       </span>
                     ) : (
                       <span className="rounded-full border border-white/15 bg-white/8 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-300">
-                        Hệ thống &amp; Dữ liệu
+                        {siteContent.coverAdminBadge || 'Hệ thống & Dữ liệu'}
                       </span>
                     )}
                   </div>
@@ -261,6 +227,13 @@ export function CoverPortal({
                 </div>
               </button>
             </div>
+
+            {siteContent.coverNote && (
+              <div className="evn-orbit-card evn-orbit-amber evn-orbit-sm mt-5 rounded-2xl border bg-white/8 px-4 py-3 text-sm leading-relaxed whitespace-pre-line text-slate-200 backdrop-blur-xs">
+                <span aria-hidden="true" className="evn-orbit-ring" />
+                {siteContent.coverNote}
+              </div>
+            )}
           </div>
         </div>
       </main>

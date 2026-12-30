@@ -379,7 +379,8 @@ export function CategoryTagManager({
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Panel 1: Category Group (default: Nhóm kiến thức) */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="evn-orbit-card evn-orbit-blue evn-orbit-sm rounded-2xl border bg-white p-5 shadow-xs">
+          <span aria-hidden="true" className="evn-orbit-ring" />
           <div className="border-b border-slate-100 pb-4">
             {isEditingCatHeader ? (
               <form
@@ -624,7 +625,8 @@ export function CategoryTagManager({
         </div>
 
         {/* Panel 2: Tag Group (default: Thẻ loại thi / bậc) */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="evn-orbit-card evn-orbit-amber evn-orbit-sm rounded-2xl border bg-white p-5 shadow-xs">
+          <span aria-hidden="true" className="evn-orbit-ring" />
           <div className="border-b border-slate-100 pb-4">
             {isEditingTagHeader ? (
               <form

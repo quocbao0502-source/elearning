@@ -28,6 +28,7 @@ import {
 } from '../../utils/examGenerator';
 import { expandCategoriesAndTagsWithLevels } from '../../utils/levelExpander';
 import { FileImportModal } from './FileImportModal';
+import { InlineSectionHeader } from './InlineSectionHeader';
 
 export type FileDeleteMode = 'keep_questions' | 'delete_questions';
 
@@ -37,6 +38,7 @@ interface UploadedFilesManagerProps {
   categories: string[];
   tags: string[];
   siteContent: SiteContentConfig;
+  onSaveSiteContent: (content: SiteContentConfig) => boolean;
   onImportFile: (
     fileRecord: UploadedFileRecord,
     questionsToAdd: Question[]
@@ -105,6 +107,7 @@ export function UploadedFilesManager({
   categories,
   tags,
   siteContent,
+  onSaveSiteContent,
   onImportFile,
   onRenameFile,
   onSaveFileQuestions,
@@ -493,7 +496,8 @@ export function UploadedFilesManager({
         )}
 
         {/* Filter & Batch Category Bar */}
-        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="evn-orbit-card evn-orbit-blue evn-orbit-sm space-y-3 rounded-2xl border bg-white p-4">
+          <span aria-hidden="true" className="evn-orbit-ring" />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="relative min-w-56 flex-1 sm:max-w-sm">
               <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -806,25 +810,28 @@ export function UploadedFilesManager({
   // ==================== UPLOADED FILES LIST VIEW ====================
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 sm:text-xl">
-            Quản lý File đã tải lên ({uploadedFiles.length} file)
-          </h2>
-          <p className="text-xs text-slate-500 sm:text-sm">
-            Kiểm soát toàn bộ file Excel/CSV đã import, mở để chỉnh sửa trực tiếp từng dòng bên trong file, tải về bản đã sửa hoặc xóa bỏ.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setIsImportOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-800 sm:text-sm"
-        >
-          <Upload className="h-4 w-4" />
-          <span>Tải lên &amp; Sửa file mới</span>
-        </button>
-      </div>
+      <InlineSectionHeader
+        title={siteContent.adminFilesTitle}
+        countSuffix={`(${uploadedFiles.length} file)`}
+        description={siteContent.adminFilesNote}
+        onSave={(nextTitle, nextDesc) =>
+          onSaveSiteContent({
+            ...siteContent,
+            adminFilesTitle: nextTitle,
+            adminFilesNote: nextDesc,
+          })
+        }
+        actions={
+          <button
+            type="button"
+            onClick={() => setIsImportOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-800 sm:text-sm"
+          >
+            <Upload className="h-4 w-4" />
+            <span>Tải lên &amp; Sửa file mới</span>
+          </button>
+        }
+      />
 
       {uploadedFiles.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
@@ -856,8 +863,9 @@ export function UploadedFilesManager({
             return (
               <div
                 key={file.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-colors hover:border-slate-300"
+                className="evn-orbit-card evn-orbit-emerald evn-orbit-sm flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-xs transition-colors"
               >
+                <span aria-hidden="true" className="evn-orbit-ring" />
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 flex-1 items-start gap-3">

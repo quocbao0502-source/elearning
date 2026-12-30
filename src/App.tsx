@@ -854,9 +854,6 @@ export function App() {
   if (!isHydratingIdb && section === 'cover' && siteContent.showCoverPage) {
     return (
       <CoverPortal
-        totalQuestions={questions.length}
-        activeExamCount={activeExamCount}
-        categoryCount={categories.length}
         isAdminAuthenticated={isAdminAuth}
         siteContent={siteContent}
         onEnterLearner={navigateToUserHome}
@@ -944,12 +941,23 @@ export function App() {
             ) : (
               <AdminLogin
                 showDefaultSceneBg={showDefaultBackdrop}
+                siteContent={siteContent}
                 onLoginSuccess={handleAdminLoginSuccess}
                 onBackToUser={navigateToUserHome}
               />
             )
+          ) : userMode === 'study' ? (
+            <PracticeView
+              mode="study"
+              questions={questions}
+              categories={categories}
+              tags={tags}
+              siteContent={siteContent}
+              onBackHome={() => setUserMode('home')}
+            />
           ) : userMode === 'practice' ? (
             <PracticeView
+              mode="practice"
               questions={questions}
               categories={categories}
               tags={tags}
@@ -960,6 +968,8 @@ export function App() {
             <ExamFlow
               questions={questions}
               examConfigs={examConfigs}
+              categories={categories}
+              tags={tags}
               siteContent={siteContent}
               onBackHome={() => setUserMode('home')}
               onExamRunningChange={setIsExamRunning}
@@ -970,6 +980,7 @@ export function App() {
               activeExamCount={activeExamCount}
               categoryCount={categories.length}
               siteContent={siteContent}
+              onStartStudy={() => setUserMode('study')}
               onStartPractice={() => setUserMode('practice')}
               onStartExam={() => setUserMode('exam')}
             />

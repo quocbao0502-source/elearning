@@ -1,8 +1,9 @@
 import { BookOpenCheck, Home, ShieldCheck, Zap } from 'lucide-react';
 import type { SiteContentConfig } from '../types/quiz';
+import { getAccentPalette } from '../utils/theme';
 
 export type AppSection = 'cover' | 'user' | 'admin';
-export type UserViewMode = 'home' | 'practice' | 'exam';
+export type UserViewMode = 'home' | 'study' | 'practice' | 'exam';
 
 interface NavbarProps {
   section: AppSection;
@@ -25,9 +26,11 @@ export function Navbar({
   onNavigateUserHome,
   onNavigateAdmin,
 }: NavbarProps) {
+  const palette = getAccentPalette(siteContent.accentTheme);
+
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/85 bg-white/85 shadow-[0_4px_20px_-8px_rgba(15,23,42,0.08)] backdrop-blur-md">
-      <div className="h-0.5 w-full bg-gradient-to-r from-blue-700 via-sky-500 to-amber-500" />
+      <div className={`h-0.5 w-full bg-gradient-to-r ${palette.topStripeGradient}`} />
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <button
           type="button"
@@ -51,7 +54,9 @@ export function Navbar({
               className="h-10 w-10 rounded-xl border border-slate-200 bg-white object-cover shadow-xs"
             />
           ) : (
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-700 to-indigo-800 text-white shadow-sm">
+            <div
+              className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm ${palette.brandIconGradient}`}
+            >
               <Zap className="h-5 w-5" />
             </div>
           )}
@@ -84,7 +89,7 @@ export function Navbar({
               title="Về trang bìa chọn Người học / Quản trị"
             >
               <Home className="h-4 w-4" />
-              <span>Trang bìa</span>
+              <span>{siteContent.navCoverLabel}</span>
             </button>
           )}
 
@@ -94,7 +99,7 @@ export function Navbar({
             onClick={onNavigateUserHome}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
               section === 'user'
-                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/20'
+                ? `bg-gradient-to-r text-white shadow-sm ${palette.activeNavGradient}`
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
@@ -102,9 +107,11 @@ export function Navbar({
             <span>{siteContent.navUserLabel}</span>
             {section === 'user' && userMode !== 'home' && (
               <span className="hidden rounded-md bg-white/20 px-1.5 py-0.5 text-[11px] font-semibold text-white sm:inline">
-                {userMode === 'practice'
-                  ? siteContent.practiceTitle
-                  : siteContent.examTitle}
+                {userMode === 'study'
+                  ? siteContent.studyTitle
+                  : userMode === 'practice'
+                    ? siteContent.practiceTitle
+                    : siteContent.examTitle}
               </span>
             )}
           </button>

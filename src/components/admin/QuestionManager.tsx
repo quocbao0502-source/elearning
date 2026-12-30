@@ -1,10 +1,12 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
+  Check,
   CheckSquare,
   Copy,
   Download,
   Edit3,
   FileSpreadsheet,
+  Info,
   Plus,
   Search,
   Sparkles,
@@ -36,6 +38,7 @@ import {
   matchesSelectedTagsCumulative,
 } from '../../utils/levelExpander';
 import { FileImportModal } from './FileImportModal';
+import { InlineSectionHeader } from './InlineSectionHeader';
 import { MediaInputField } from './MediaInputField';
 
 interface QuestionManagerProps {
@@ -43,6 +46,7 @@ interface QuestionManagerProps {
   categories: string[];
   tags: string[];
   siteContent: SiteContentConfig;
+  onSaveSiteContent: (content: SiteContentConfig) => boolean;
   onSaveQuestion: (question: Question) => void;
   onImportFile: (
     fileRecord: UploadedFileRecord,
@@ -101,6 +105,7 @@ export function QuestionManager({
   categories,
   tags,
   siteContent,
+  onSaveSiteContent,
   onSaveQuestion,
   onImportFile,
   onDeleteQuestion,
@@ -159,6 +164,12 @@ export function QuestionManager({
 
   // Import modal state
   const [isImportOpen, setIsImportOpen] = useState(false);
+
+  // Inline edit state for Learner search notes (Học & Ôn tập)
+  const [isEditingLearnerNotes, setIsEditingLearnerNotes] = useState(false);
+  const [studyNoteDraft, setStudyNoteDraft] = useState('');
+  const [practiceNoteDraft, setPracticeNoteDraft] = useState('');
+  const [practiceBottomNoteDraft, setPracticeBottomNoteDraft] = useState('');
 
   const filteredQuestions = useMemo(() => {
     const qLower = searchQuery.trim().toLowerCase();
@@ -398,18 +409,20 @@ export function QuestionManager({
 
   return (
     <div>
-      {/* Action Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 sm:text-xl">
-            Ngân hàng câu hỏi ({questions.length} câu)
-          </h2>
-          <p className="text-xs text-slate-500 sm:text-sm">
-            Thêm mới, chỉnh sửa, chọn nhiều để xóa/chuyển nhóm hoặc nhập từ Excel (.xlsx) / CSV
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Action Toolbar with Inline Editable Heading & Note */}
+      <InlineSectionHeader
+        title={siteContent.adminQuestionsTitle}
+        countSuffix={`(${questions.length} câu)`}
+        description={siteContent.adminQuestionsNote}
+        onSave={(nextTitle, nextDesc) =>
+          onSaveSiteContent({
+            ...siteContent,
+            adminQuestionsTitle: nextTitle,
+            adminQuestionsNote: nextDesc,
+          })
+        }
+        actions={
+          <>
           <button
             type="button"
             onClick={() => downloadTemplateFile('xlsx')}
@@ -530,11 +543,131 @@ export function QuestionManager({
               <span>Xóa tất cả</span>
             </button>
           )}
-        </div>
+          </>
+        }
+      />
+
+      {/* Inline Editable Learner Search Notes for Trang Học & Trang Ôn tập */}
+      <div className="evn-orbit-card evn-orbit-blue evn-orbit-sm mt-4 rounded-2xl border bg-blue-50/60 p-4">
+        <span aria-hidden="true" className="evn-orbit-ring" />
+        {isEditingLearnerNotes ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onSaveSiteContent({
+                ...siteContent,
+                studySearchNote: studyNoteDraft.trim(),
+                practiceSearchNote: practiceNoteDraft.trim(),
+                practiceBottomNote: practiceBottomNoteDraft.trim(),
+              });
+              setIsEditingLearnerNotes(false);
+            }}
+            className="space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wide text-blue-900">
+                Chỉnh sửa ghi chú hiển thị cho Người học (Trang Học &amp; Ôn tập)
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsEditingLearnerNotes(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-white hover:text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Ghi chú dưới thanh tìm kiếm — Trang Học (để trống để ẩn)
+                </label>
+                <textarea
+                  rows={3}
+                  value={studyNoteDraft}
+                  onChange={(e) => setStudyNoteDraft(e.target.value)}
+                  className="w-full rounded-xl border border-blue-200 bg-white p-2.5 text-xs leading-relaxed text-slate-800 focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Ghi chú dưới thanh tìm kiếm — Trang Ôn tập (để trống để ẩn)
+                </label>
+                <textarea
+                  rows={3}
+                  value={practiceNoteDraft}
+                  onChange={(e) => setPracticeNoteDraft(e.target.value)}
+                  className="w-full rounded-xl border border-blue-200 bg-white p-2.5 text-xs leading-relaxed text-slate-800 focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Ghi chú cuối trang Học / Ôn tập (để trống để ẩn)
+              </label>
+              <input
+                type="text"
+                value={practiceBottomNoteDraft}
+                onChange={(e) => setPracticeBottomNoteDraft(e.target.value)}
+                placeholder="VD: Ghi chú bản quyền hoặc liên hệ bộ phận đào tạo..."
+                className="w-full rounded-xl border border-blue-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsEditingLearnerNotes(false)}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-800"
+              >
+                <Check className="h-3.5 w-3.5" />
+                Lưu ghi chú
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-start gap-2 text-xs text-slate-700">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+              <div className="min-w-0 space-y-1">
+                <div className="font-bold text-slate-900">
+                  Ghi chú dưới thanh tìm kiếm (Trang Học &amp; Ôn tập)
+                </div>
+                <p className="line-clamp-2 whitespace-pre-line text-slate-600">
+                  {siteContent.studySearchNote ||
+                    siteContent.practiceSearchNote ||
+                    '(Đang ẩn — bấm Sửa ghi chú để thêm)'}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setStudyNoteDraft(siteContent.studySearchNote);
+                setPracticeNoteDraft(siteContent.practiceSearchNote);
+                setPracticeBottomNoteDraft(siteContent.practiceBottomNote);
+                setIsEditingLearnerNotes(true);
+              }}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+              <span>Sửa ghi chú Học / Ôn tập</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+      <div className="evn-orbit-card evn-orbit-spectrum evn-orbit-sm mt-5 rounded-2xl border bg-white p-4 space-y-3">
+        <span aria-hidden="true" className="evn-orbit-ring" />
         <div className="relative">
           <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
           <input
@@ -941,12 +1074,13 @@ export function QuestionManager({
             return (
               <div
                 key={q.id}
-                className={`rounded-2xl border p-4 shadow-xs transition-colors sm:p-5 ${
+                className={`evn-orbit-card ${isSelected ? 'evn-orbit-blue' : 'evn-orbit-emerald'} evn-orbit-sm rounded-2xl border p-4 shadow-xs transition-colors sm:p-5 ${
                   isSelected
-                    ? 'border-blue-400 bg-blue-50/30'
-                    : 'border-slate-200 bg-white hover:border-slate-300'
+                    ? 'bg-blue-50/30'
+                    : 'bg-white'
                 }`}
               >
+                <span aria-hidden="true" className="evn-orbit-ring" />
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex flex-1 items-start gap-3">
                     <button

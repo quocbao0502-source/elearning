@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowLeft, KeyRound, Lock, ShieldCheck, User } from 'lucide-react';
+import { ArrowLeft, Info, KeyRound, Lock, ShieldCheck, User } from 'lucide-react';
+import type { SiteContentConfig } from '../../types/quiz';
 
 interface AdminLoginProps {
   showDefaultSceneBg?: boolean;
+  siteContent: SiteContentConfig;
   onLoginSuccess: () => void;
   onBackToUser: () => void;
 }
@@ -12,6 +14,7 @@ const DEMO_PASS = 'evn@2026';
 
 export function AdminLogin({
   showDefaultSceneBg = true,
+  siteContent,
   onLoginSuccess,
   onBackToUser,
 }: AdminLoginProps) {
@@ -45,18 +48,20 @@ export function AdminLogin({
         />
       )}
 
-      <div className="relative z-10 mx-auto w-full max-w-md overflow-hidden rounded-3xl border border-white/90 bg-white/92 p-7 shadow-[0_20px_50px_-16px_rgba(15,23,42,0.18)] backdrop-blur-md sm:p-8">
-        <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-slate-800 via-blue-700 to-amber-500" />
+      <div className="evn-orbit-card evn-orbit-amber relative z-10 mx-auto w-full max-w-md rounded-3xl border bg-white/92 p-7 shadow-[0_20px_50px_-16px_rgba(15,23,42,0.18)] backdrop-blur-md sm:p-8">
+        <span aria-hidden="true" className="evn-orbit-ring" />
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-900 to-blue-900 text-amber-300 shadow-md">
           <ShieldCheck className="h-7 w-7" />
         </div>
 
         <h1 className="mt-5 text-center text-2xl font-bold text-slate-900">
-          Đăng nhập Quản trị viên
+          {siteContent.adminLoginTitle}
         </h1>
-        <p className="mt-1.5 text-center text-sm text-slate-500">
-          Quản lý ngân hàng câu hỏi và cấu hình đề thi thử
-        </p>
+        {siteContent.adminLoginSubtitle && (
+          <p className="mt-1.5 text-center text-sm text-slate-500">
+            {siteContent.adminLoginSubtitle}
+          </p>
+        )}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
@@ -107,30 +112,40 @@ export function AdminLogin({
           </button>
         </form>
 
+        {/* Optional Admin Login Note */}
+        {siteContent.adminLoginNote && (
+          <div className="mt-5 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs leading-relaxed text-slate-700">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+            <div className="whitespace-pre-line">{siteContent.adminLoginNote}</div>
+          </div>
+        )}
+
         {/* Demo credentials box for MVP evaluation */}
-        <div className="mt-6 rounded-xl border border-blue-100 bg-blue-50/70 p-3.5 text-xs text-slate-700">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 font-semibold text-blue-900">
-              <KeyRound className="h-3.5 w-3.5" />
-              <span>Tài khoản dùng thử (MVP):</span>
+        {siteContent.showDemoCredentials && (
+          <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50/70 p-3.5 text-xs text-slate-700">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-semibold text-blue-900">
+                <KeyRound className="h-3.5 w-3.5" />
+                <span>Tài khoản dùng thử (MVP):</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleQuickFill}
+                className="rounded-md bg-blue-100 px-2 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-200"
+              >
+                Điền nhanh
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={handleQuickFill}
-              className="rounded-md bg-blue-100 px-2 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-200"
-            >
-              Điền nhanh
-            </button>
+            <div className="mt-1.5 flex gap-4 font-mono text-slate-600">
+              <span>
+                User: <strong className="text-slate-900">{DEMO_USER}</strong>
+              </span>
+              <span>
+                Pass: <strong className="text-slate-900">{DEMO_PASS}</strong>
+              </span>
+            </div>
           </div>
-          <div className="mt-1.5 flex gap-4 font-mono text-slate-600">
-            <span>
-              User: <strong className="text-slate-900">{DEMO_USER}</strong>
-            </span>
-            <span>
-              Pass: <strong className="text-slate-900">{DEMO_PASS}</strong>
-            </span>
-          </div>
-        </div>
+        )}
 
         <button
           type="button"
