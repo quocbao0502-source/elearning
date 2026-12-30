@@ -1,16 +1,20 @@
 import { useState, type FormEvent } from 'react';
 import {
   Check,
+  Cloud,
+  CloudOff,
   Database,
   Edit3,
   FileSpreadsheet,
   FolderKanban,
   LayoutTemplate,
   LogOut,
+  RefreshCw,
   RotateCcw,
   Settings2,
   ShieldCheck,
   SlidersHorizontal,
+  UploadCloud,
   X,
 } from 'lucide-react';
 import { ExamBlueprintManager } from './ExamBlueprintManager';
@@ -33,6 +37,13 @@ import {
   type FileDeleteMode,
 } from './UploadedFilesManager';
 
+export interface AdminCloudSyncInfo {
+  available: boolean;
+  status: 'checking' | 'synced' | 'syncing' | 'error' | 'local-only';
+  updatedAt?: string;
+  errorMessage?: string;
+}
+
 interface AdminDashboardProps {
   questions: Question[];
   examConfigs: ExamConfig[];
@@ -40,6 +51,9 @@ interface AdminDashboardProps {
   tags: string[];
   uploadedFiles: UploadedFileRecord[];
   siteContent: SiteContentConfig;
+  cloudSync: AdminCloudSyncInfo;
+  onSyncToCloud: () => void;
+  onPullFromCloud: () => void;
   onSaveQuestion: (question: Question) => void;
   onImportFile: (
     fileRecord: UploadedFileRecord,
@@ -104,6 +118,9 @@ export function AdminDashboard({
   tags,
   uploadedFiles,
   siteContent,
+  cloudSync,
+  onSyncToCloud,
+  onPullFromCloud,
   onSaveQuestion,
   onImportFile,
   onRenameFile,
@@ -223,6 +240,68 @@ export function AdminDashboard({
               {examConfigs.filter((c) => c.isActive).length}/
               {examConfigs.length} hình thức thi đang mở
             </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+              {cloudSync.available ? (
+                <>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-semibold ${
+                      cloudSync.status === 'synced'
+                        ? 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200'
+                        : cloudSync.status === 'syncing' ||
+                            cloudSync.status === 'checking'
+                          ? 'border-blue-400/40 bg-blue-500/20 text-blue-200'
+                          : 'border-rose-400/40 bg-rose-500/20 text-rose-200'
+                    }`}
+                  >
+                    <Cloud className="h-3 w-3" />
+                    {cloudSync.status === 'synced' && (
+                      <span>
+                        Đã đồng bộ link chia sẻ
+                        {cloudSync.updatedAt
+                          ? ` (${new Date(cloudSync.updatedAt).toLocaleTimeString('vi-VN')})`
+                          : ''}
+                      </span>
+                    )}
+                    {cloudSync.status === 'syncing' && (
+                      <span>Đang đồng bộ lên hệ thống...</span>
+                    )}
+                    {cloudSync.status === 'checking' && (
+                      <span>Đang kiểm tra đồng bộ...</span>
+                    )}
+                    {cloudSync.status === 'error' && (
+                      <span>
+                        Lỗi đồng bộ{cloudSync.errorMessage ? `: ${cloudSync.errorMessage}` : ''}
+                      </span>
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onSyncToCloud}
+                    disabled={cloudSync.status === 'syncing'}
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-100 hover:bg-emerald-500/25 disabled:opacity-50"
+                    title="Đẩy ngay toàn bộ cấu hình và câu hỏi lên hệ thống dùng chung cho mọi người nhận link"
+                  >
+                    <UploadCloud className="h-3 w-3" />
+                    <span>Đồng bộ lên link</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onPullFromCloud}
+                    disabled={cloudSync.status === 'syncing'}
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2 py-0.5 font-semibold text-slate-200 hover:bg-white/20 disabled:opacity-50"
+                    title="Tải lại cấu hình mới nhất từ đám mây về trình duyệt này"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    <span>Tải từ đám mây</span>
+                  </button>
+                </>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full border border-slate-500/40 bg-slate-800/70 px-2.5 py-0.5 font-medium text-slate-300">
+                  <CloudOff className="h-3 w-3" />
+                  <span>Chế độ cục bộ trên trình duyệt này</span>
+                </span>
+              )}
+            </div>
           </div>
         </div>
 

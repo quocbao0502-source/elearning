@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CoverPortal } from './components/CoverPortal';
 import { Navbar, type AppSection, type UserViewMode } from './components/Navbar';
-import { AdminDashboard } from './components/admin/AdminDashboard';
+import {
+  AdminDashboard,
+  type AdminCloudSyncInfo,
+} from './components/admin/AdminDashboard';
 import { AdminLogin } from './components/admin/AdminLogin';
 import {
   AdminEditButton,
@@ -23,6 +26,16 @@ import { deduplicateQuestions } from './utils/dedupeQuestions';
 import { expandCategoriesAndTagsWithLevels } from './utils/levelExpander';
 import { shouldRenderScenicBackground } from './utils/backgroundScene';
 import {
+  clearLocalDirtySections,
+  fetchCloudState,
+  getLocalDirtySections,
+  markLocalSectionDirty,
+  pushCloudState,
+  setLastCloudSyncedAt,
+  type CloudStateResult,
+  type SyncSection,
+} from './utils/cloudSync';
+import {
   getAdminAuthenticated,
   hasPendingIdbData,
   hydrateAllFromIdb,
@@ -32,7 +45,10 @@ import {
   loadSiteContent,
   loadTags,
   loadUploadedFiles,
+  mergeSiteContent,
+  normalizeExamConfigs,
   resetAllToSeedData,
+  runWithoutStorageNotify,
   saveCategories,
   saveExamConfigs,
   saveQuestions,
@@ -40,6 +56,7 @@ import {
   saveTags,
   saveUploadedFiles,
   setAdminAuthenticated,
+  subscribeStorageSave,
 } from './utils/storage';
 
 function getInitialSectionFromHash(showCoverPage: boolean): AppSection {
@@ -107,35 +124,231 @@ export function App() {
   const [uploadedFiles, setUploadedFiles] =
     useState<UploadedFileRecord[]>(loadUploadedFiles);
   const [isHydratingIdb, setIsHydratingIdb] = useState<boolean>(hasPendingIdbData);
+  const [cloudSync, setCloudSync] = useState<AdminCloudSyncInfo>({
+    available: false,
+    status: 'checking',
+  });
 
-  // Hydrate oversized datasets (e.g. 5,000-10,000+ questions) from IndexedDB
+  const isAdminAuthRef = useRef(isAdminAuth);
+  const latestDataRef = useRef({
+    questions,
+    examConfigs,
+    categories,
+    tags,
+    siteContent,
+    uploadedFiles,
+  });
+
+  useEffect(() => {
+    isAdminAuthRef.current = isAdminAuth;
+  }, [isAdminAuth]);
+
+  useEffect(() => {
+    latestDataRef.current = {
+      questions,
+      examConfigs,
+      categories,
+      tags,
+      siteContent,
+      uploadedFiles,
+    };
+  }, [questions, examConfigs, categories, tags, siteContent, uploadedFiles]);
+
+  const cloudInitializedRef = useRef(false);
+  const pendingCloudSectionsRef = useRef<Set<SyncSection>>(new Set());
+  const pushTimerRef = useRef<number | null>(null);
+
+  const applyCloudSnapshot = useCallback((cloud: CloudStateResult) => {
+    runWithoutStorageNotify(() => {
+      if (Array.isArray(cloud.questions)) {
+        const { uniqueQuestions } = deduplicateQuestions(cloud.questions);
+        saveQuestions(uniqueQuestions);
+        setQuestions(uniqueQuestions);
+      }
+
+      if (cloud.settings) {
+        if (Array.isArray(cloud.settings.examConfigs)) {
+          const normalized = normalizeExamConfigs(cloud.settings.examConfigs);
+          saveExamConfigs(normalized);
+          setExamConfigs(normalized);
+        }
+        if (Array.isArray(cloud.settings.categories)) {
+          saveCategories(cloud.settings.categories);
+          setCategories(cloud.settings.categories);
+        }
+        if (Array.isArray(cloud.settings.tags)) {
+          saveTags(cloud.settings.tags);
+          setTags(cloud.settings.tags);
+        }
+        if (
+          cloud.settings.siteContent &&
+          typeof cloud.settings.siteContent === 'object'
+        ) {
+          const merged = mergeSiteContent(cloud.settings.siteContent);
+          saveSiteContent(merged);
+          setSiteContent(merged);
+        }
+        if (Array.isArray(cloud.settings.uploadedFiles)) {
+          saveUploadedFiles(cloud.settings.uploadedFiles);
+          setUploadedFiles(cloud.settings.uploadedFiles);
+        }
+      }
+    });
+
+    if (cloud.updatedAt) {
+      setLastCloudSyncedAt(cloud.updatedAt);
+    }
+    clearLocalDirtySections();
+  }, []);
+
+  const pushSectionsToCloud = useCallback(async (sections: SyncSection[]) => {
+    if (sections.length === 0) return;
+    const snap = latestDataRef.current;
+    const includeSettings = sections.includes('settings');
+    const includeQuestions = sections.includes('questions');
+
+    setCloudSync((prev) => ({
+      ...prev,
+      available: true,
+      status: 'syncing',
+      errorMessage: undefined,
+    }));
+
+    const result = await pushCloudState({
+      ...(includeSettings
+        ? {
+            settings: {
+              examConfigs: snap.examConfigs,
+              categories: snap.categories,
+              tags: snap.tags,
+              siteContent: snap.siteContent,
+              uploadedFiles: snap.uploadedFiles,
+            },
+          }
+        : {}),
+      ...(includeQuestions ? { questions: snap.questions } : {}),
+    });
+
+    if (!result.available) {
+      setCloudSync({ available: false, status: 'local-only' });
+      return;
+    }
+
+    if (result.ok) {
+      cloudInitializedRef.current = true;
+      clearLocalDirtySections(sections);
+      if (result.updatedAt) {
+        setLastCloudSyncedAt(result.updatedAt);
+      }
+      setCloudSync({
+        available: true,
+        status: 'synced',
+        updatedAt: result.updatedAt,
+      });
+    } else {
+      setCloudSync((prev) => ({
+        ...prev,
+        available: true,
+        status: 'error',
+        errorMessage: result.error,
+      }));
+    }
+  }, []);
+
+  const syncWithCloud = useCallback(
+    async (forcePull = false) => {
+      const cloud = await fetchCloudState();
+      if (!cloud.available) {
+        setCloudSync({ available: false, status: 'local-only' });
+        return;
+      }
+
+      cloudInitializedRef.current = cloud.initialized;
+
+      if (cloud.initialized) {
+        const dirty = getLocalDirtySections();
+        if (!forcePull && isAdminAuthRef.current && dirty.length > 0) {
+          await pushSectionsToCloud(dirty);
+          return;
+        }
+        applyCloudSnapshot(cloud);
+        setCloudSync({
+          available: true,
+          status: 'synced',
+          updatedAt: cloud.updatedAt,
+        });
+        return;
+      }
+
+      // First-time cloud setup: if Admin is signed in, automatically publish current local state.
+      if (isAdminAuthRef.current) {
+        await pushSectionsToCloud(['settings', 'questions']);
+      } else {
+        setCloudSync({ available: true, status: 'synced' });
+      }
+    },
+    [applyCloudSnapshot, pushSectionsToCloud]
+  );
+
+  // Hydrate oversized datasets (e.g. 5,000-10,000+ questions) from IndexedDB, then sync cloud state
   useEffect(() => {
     let active = true;
     hydrateAllFromIdb()
       .then((data) => {
         if (!active) return;
-        if (data.questions) {
-          const { uniqueQuestions, removedCount } = deduplicateQuestions(
-            data.questions
-          );
-          if (removedCount > 0) {
-            saveQuestions(uniqueQuestions);
+        runWithoutStorageNotify(() => {
+          if (data.questions) {
+            const { uniqueQuestions, removedCount } = deduplicateQuestions(
+              data.questions
+            );
+            if (removedCount > 0) {
+              saveQuestions(uniqueQuestions);
+            }
+            setQuestions(uniqueQuestions);
           }
-          setQuestions(uniqueQuestions);
-        }
-        if (data.configs) setExamConfigs(data.configs);
-        if (data.categories) setCategories(data.categories);
-        if (data.tags) setTags(data.tags);
-        if (data.siteContent) setSiteContent(data.siteContent);
-        if (data.uploadedFiles) setUploadedFiles(data.uploadedFiles);
+          if (data.configs) setExamConfigs(data.configs);
+          if (data.categories) setCategories(data.categories);
+          if (data.tags) setTags(data.tags);
+          if (data.siteContent) setSiteContent(data.siteContent);
+          if (data.uploadedFiles) setUploadedFiles(data.uploadedFiles);
+        });
       })
       .finally(() => {
-        if (active) setIsHydratingIdb(false);
+        if (active) {
+          setIsHydratingIdb(false);
+          void syncWithCloud(false);
+        }
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [syncWithCloud]);
+
+  // Auto-sync any Admin mutation saved through storage helpers
+  useEffect(() => {
+    const unsubscribe = subscribeStorageSave((section) => {
+      if (!getAdminAuthenticated()) return;
+      markLocalSectionDirty(section);
+      pendingCloudSectionsRef.current.add(section);
+      if (pushTimerRef.current !== null) {
+        window.clearTimeout(pushTimerRef.current);
+      }
+      pushTimerRef.current = window.setTimeout(() => {
+        pushTimerRef.current = null;
+        const sections = Array.from(pendingCloudSectionsRef.current);
+        pendingCloudSectionsRef.current.clear();
+        void pushSectionsToCloud(sections);
+      }, 250);
+    });
+
+    return () => {
+      unsubscribe();
+      if (pushTimerRef.current !== null) {
+        window.clearTimeout(pushTimerRef.current);
+        pushTimerRef.current = null;
+      }
+    };
+  }, [pushSectionsToCloud]);
 
   // Keep hash URL synced with section for direct #/admin & #/hoc access
   useEffect(() => {
@@ -814,6 +1027,8 @@ export function App() {
   const handleAdminLoginSuccess = () => {
     setAdminAuthenticated(true);
     setIsAdminAuth(true);
+    isAdminAuthRef.current = true;
+    void syncWithCloud(false);
   };
 
   const handleAdminLogout = () => {
@@ -916,6 +1131,13 @@ export function App() {
                 tags={tags}
                 uploadedFiles={uploadedFiles}
                 siteContent={siteContent}
+                cloudSync={cloudSync}
+                onSyncToCloud={() => {
+                  void pushSectionsToCloud(['settings', 'questions']);
+                }}
+                onPullFromCloud={() => {
+                  void syncWithCloud(true);
+                }}
                 onSaveQuestion={handleSaveQuestion}
                 onImportFile={handleImportFile}
                 onRenameFile={handleRenameFile}

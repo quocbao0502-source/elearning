@@ -81,6 +81,36 @@ async function idbSet(key: string, value: unknown): Promise<boolean> {
   });
 }
 
+const STORAGE_SAVE_LISTENERS = new Set<(section: 'settings' | 'questions') => void>();
+let suppressStorageNotifyDepth = 0;
+
+export type StorageSaveSection = 'settings' | 'questions';
+
+export function subscribeStorageSave(
+  listener: (section: StorageSaveSection) => void
+): () => void {
+  STORAGE_SAVE_LISTENERS.add(listener);
+  return () => {
+    STORAGE_SAVE_LISTENERS.delete(listener);
+  };
+}
+
+export function runWithoutStorageNotify(fn: () => void): void {
+  suppressStorageNotifyDepth++;
+  try {
+    fn();
+  } finally {
+    suppressStorageNotifyDepth = Math.max(0, suppressStorageNotifyDepth - 1);
+  }
+}
+
+function notifyStorageSave(section: StorageSaveSection): void {
+  if (suppressStorageNotifyDepth > 0) return;
+  for (const listener of STORAGE_SAVE_LISTENERS) {
+    listener(section);
+  }
+}
+
 function persistKey(key: string, value: unknown): boolean {
   void idbSet(key, value);
   try {
@@ -171,9 +201,10 @@ export function loadQuestions(): Question[] {
 
 export function saveQuestions(questions: Question[]): void {
   persistKey(QUESTIONS_KEY, questions);
+  notifyStorageSave('questions');
 }
 
-function normalizeExamConfigs(configs: ExamConfig[]): ExamConfig[] {
+export function normalizeExamConfigs(configs: ExamConfig[]): ExamConfig[] {
   return configs.map((cfg) => {
     const lowerName = cfg.name.toLowerCase();
     const isRankExam =
@@ -229,6 +260,7 @@ export function loadExamConfigs(): ExamConfig[] {
 
 export function saveExamConfigs(configs: ExamConfig[]): void {
   persistKey(EXAM_CONFIGS_KEY, configs);
+  notifyStorageSave('settings');
 }
 
 function mergeOrderedWithDefaults(
@@ -291,6 +323,7 @@ export function loadCategories(fallbackQuestions?: Question[]): string[] {
 
 export function saveCategories(categories: string[]): void {
   persistKey(CATEGORIES_KEY, categories);
+  notifyStorageSave('settings');
 }
 
 export function loadTags(fallbackQuestions?: Question[]): string[] {
@@ -324,6 +357,7 @@ export function loadTags(fallbackQuestions?: Question[]): string[] {
 
 export function saveTags(tags: string[]): void {
   persistKey(TAGS_KEY, tags);
+  notifyStorageSave('settings');
 }
 
 const LEGACY_DEFAULT_FOOTER_TEXT =
@@ -331,7 +365,7 @@ const LEGACY_DEFAULT_FOOTER_TEXT =
 const LEGACY_DEFAULT_COVER_HEADER_CREDIT =
   'Được phát triển từ Xí nghiệp Dịch vụ Điện lực Tây Ninh';
 
-function mergeSiteContent(partial: Partial<SiteContentConfig>): SiteContentConfig {
+export function mergeSiteContent(partial: Partial<SiteContentConfig>): SiteContentConfig {
   const mergedFooter =
     partial.footerText === LEGACY_DEFAULT_FOOTER_TEXT
       ? DEFAULT_SITE_CONTENT.footerText
@@ -400,7 +434,11 @@ export function loadSiteContent(): SiteContentConfig {
 }
 
 export function saveSiteContent(content: SiteContentConfig): boolean {
-  return persistKey(SITE_CONTENT_KEY, content);
+  const ok = persistKey(SITE_CONTENT_KEY, content);
+  if (ok) {
+    notifyStorageSave('settings');
+  }
+  return ok;
 }
 
 export function loadUploadedFiles(): UploadedFileRecord[] {
@@ -428,6 +466,7 @@ export function loadUploadedFiles(): UploadedFileRecord[] {
 
 export function saveUploadedFiles(files: UploadedFileRecord[]): void {
   persistKey(UPLOADED_FILES_KEY, files);
+  notifyStorageSave('settings');
 }
 
 export function hasPendingIdbData(): boolean {
