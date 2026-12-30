@@ -463,7 +463,7 @@ export function ExamFlow({
           />
         )}
 
-        <div className="relative z-10 mx-auto max-w-7xl px-4 pt-5 pb-20 sm:px-6 lg:pt-7 lg:pb-24">
+        <div className="relative z-10 mx-auto max-w-7xl px-2.5 pt-4 pb-20 sm:px-6 lg:pt-7 lg:pb-24">
           <div className="grid items-start gap-6 lg:grid-cols-12">
             {/* Left-anchored stack so the right-side "HỌC TẬP & ĐÀO TẠO" team illustration stays clear */}
             <div className="space-y-4 lg:col-span-7">
@@ -590,7 +590,7 @@ export function ExamFlow({
                                     />
                                   )}
                                 </div>
-                                <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-slate-600">
+                                <p className="mt-1.5 break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-slate-600">
                                   {config.description ||
                                     'Đề thi trắc nghiệm ngẫu nhiên theo cấu hình quy chuẩn.'}
                                 </p>
@@ -670,7 +670,7 @@ export function ExamFlow({
           />
         )}
 
-        <div className="relative z-10 mx-auto max-w-5xl px-4 pt-6 pb-24 sm:px-6 sm:pt-10 sm:pb-32">
+        <div className="relative z-10 mx-auto max-w-5xl px-2.5 pt-5 pb-24 sm:px-6 sm:pt-10 sm:pb-32">
           <button
             type="button"
             onClick={() => {
@@ -929,7 +929,7 @@ export function ExamFlow({
           />
         )}
 
-        <div className="relative z-10 mx-auto max-w-3xl px-4 pt-6 pb-24 sm:px-6 sm:pt-10 sm:pb-32">
+        <div className="relative z-10 mx-auto max-w-3xl px-2.5 pt-5 pb-24 sm:px-6 sm:pt-10 sm:pb-32">
           <button
             type="button"
             onClick={() =>
@@ -1217,7 +1217,7 @@ export function ExamFlow({
           />
         )}
 
-        <div className="relative mx-auto max-w-6xl px-4 pt-5 pb-24 sm:px-6 sm:pt-7 sm:pb-28">
+        <div className="relative mx-auto max-w-6xl px-2.5 pt-4 pb-24 sm:px-6 sm:pt-7 sm:pb-28">
           {/* Exam Status Header (non-sticky so question controls never get occluded while scrolling) */}
           <div
             className={`evn-orbit-card ${theme.orbitClass} evn-orbit-sm relative z-10 rounded-2xl border bg-white/92 shadow-[0_12px_34px_-14px_rgba(15,23,42,0.16)] backdrop-blur-md`}
@@ -1281,7 +1281,7 @@ export function ExamFlow({
             <div className="lg:col-span-8">
               {currentItem && (
                 <div
-                  className={`evn-orbit-card ${theme.orbitClass} relative rounded-3xl border bg-white/94 p-5 shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md sm:p-7`}
+                  className={`evn-orbit-card ${theme.orbitClass} relative rounded-2xl border bg-white/94 p-4 shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md sm:rounded-3xl sm:p-7`}
                 >
                   <span aria-hidden="true" className="evn-orbit-ring" />
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
@@ -1345,7 +1345,7 @@ export function ExamFlow({
                   </div>
 
                   <h2
-                    className={`mt-5 font-semibold leading-relaxed text-slate-900 ${fontClasses.stem}`}
+                    className={`mt-4 min-w-0 break-words [overflow-wrap:anywhere] font-semibold leading-relaxed text-slate-900 sm:mt-5 ${fontClasses.stem}`}
                   >
                     {currentItem.originalQuestion.content}
                   </h2>
@@ -1355,12 +1355,12 @@ export function ExamFlow({
                       <img
                         src={currentItem.originalQuestion.imageUrl}
                         alt="Hình minh họa câu hỏi"
-                        className="mx-auto max-h-72 w-auto rounded-lg object-contain"
+                        className="mx-auto max-h-64 max-w-full w-auto rounded-lg object-contain sm:max-h-72"
                       />
                     </div>
                   )}
 
-                  <div className="mt-6 space-y-3">
+                  <div className="mt-5 space-y-2.5 sm:mt-6 sm:space-y-3">
                     {currentItem.displayOptions.map((opt) => {
                       const isSelected =
                         answers[currentItem.originalQuestion.id] === opt.key;
@@ -1375,7 +1375,7 @@ export function ExamFlow({
                               opt.key
                             )
                           }
-                          className={`flex w-full items-start gap-3.5 rounded-xl border-2 p-4 text-left transition-all ${
+                          className={`flex w-full items-start gap-2.5 rounded-xl border-2 p-3 text-left transition-all sm:gap-3.5 sm:p-4 ${
                             isSelected
                               ? 'border-blue-600 bg-blue-50 text-blue-950 ring-1 ring-blue-600'
                               : 'border-slate-200 bg-white text-slate-800 hover:border-blue-300 hover:bg-slate-50'
@@ -1391,7 +1391,7 @@ export function ExamFlow({
                             {opt.key}
                           </span>
                           <span
-                            className={`flex-1 leading-relaxed font-medium ${fontClasses.option}`}
+                            className={`min-w-0 flex-1 break-words [overflow-wrap:anywhere] leading-relaxed font-medium ${fontClasses.option}`}
                           >
                             {stripLeadingOptionLabel(opt.text)}
                           </span>
@@ -1400,12 +1400,12 @@ export function ExamFlow({
                     })}
                   </div>
 
-                  <div className="mt-7 flex items-center justify-between border-t border-slate-100 pt-5">
+                  <div className="mt-6 flex items-center justify-between gap-2 border-t border-slate-100 pt-4 sm:mt-7 sm:pt-5">
                     <button
                       type="button"
                       disabled={currentIndex === 0}
                       onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 sm:gap-1.5 sm:px-4 sm:py-2.5 sm:text-sm"
                     >
                       <ChevronLeft className="h-4 w-4" />
                       Câu trước
@@ -1730,7 +1730,7 @@ export function ExamFlow({
           />
         )}
 
-        <div className="relative z-10 mx-auto max-w-5xl px-4 pt-8 pb-24 sm:px-6 sm:pt-10 sm:pb-28">
+        <div className="relative z-10 mx-auto max-w-5xl px-2.5 pt-6 pb-24 sm:px-6 sm:pt-10 sm:pb-28">
           {/* Summary Card */}
           <div
             className={`evn-orbit-card ${
@@ -2005,7 +2005,7 @@ export function ExamFlow({
                       </div>
                     </div>
 
-                    <p className="mt-3 text-base font-semibold leading-relaxed text-slate-900">
+                    <p className="mt-3 break-words [overflow-wrap:anywhere] text-base font-semibold leading-relaxed text-slate-900">
                       {q.content}
                     </p>
 
@@ -2014,12 +2014,12 @@ export function ExamFlow({
                         <img
                           src={q.imageUrl}
                           alt="Hình minh họa câu hỏi"
-                          className="mx-auto max-h-60 w-auto rounded-lg object-contain"
+                          className="mx-auto max-h-60 max-w-full w-auto rounded-lg object-contain"
                         />
                       </div>
                     )}
 
-                    <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                    <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {item.displayOptions.map((opt) => {
                         const isOptCorrect = opt.key === item.correctDisplayKey;
                         const isOptUser = opt.key === userAns;
@@ -2039,8 +2039,8 @@ export function ExamFlow({
                             key={opt.key}
                             className={`flex items-start gap-2.5 rounded-xl border p-3 text-sm ${optClass}`}
                           >
-                            <span className="font-bold">{opt.key}.</span>
-                            <span className="flex-1">
+                            <span className="shrink-0 font-bold">{opt.key}.</span>
+                            <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
                               {stripLeadingOptionLabel(opt.text)}
                             </span>
                             {isOptCorrect && (

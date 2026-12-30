@@ -409,7 +409,7 @@ export function PracticeView({
       )}
 
       <div
-        className={`relative z-10 mx-auto px-4 pt-5 pb-24 transition-all sm:px-6 sm:pt-7 sm:pb-32 ${
+        className={`relative z-10 mx-auto px-2.5 pt-4 pb-24 transition-all sm:px-6 sm:pt-7 sm:pb-32 ${
           hasSearchQuery ? 'max-w-7xl' : 'max-w-6xl'
         }`}
       >
@@ -735,7 +735,7 @@ export function PracticeView({
             {currentQuestion && (
               <div
                 style={frostedStyle}
-                className={`evn-orbit-card ${isStudyMode ? 'evn-orbit-emerald' : 'evn-orbit-blue'} relative rounded-3xl border p-5 shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md sm:p-7`}
+                className={`evn-orbit-card ${isStudyMode ? 'evn-orbit-emerald' : 'evn-orbit-blue'} relative rounded-2xl border p-4 shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md sm:rounded-3xl sm:p-7`}
               >
                 <span aria-hidden="true" className="evn-orbit-ring" />
                 {/* Question Meta */}
@@ -755,7 +755,7 @@ export function PracticeView({
 
                 {/* Question Text */}
                 <h2
-                  className={`mt-5 font-semibold leading-relaxed text-slate-900 ${fontClasses.stem}`}
+                  className={`mt-4 min-w-0 break-words [overflow-wrap:anywhere] font-semibold leading-relaxed text-slate-900 sm:mt-5 ${fontClasses.stem}`}
                 >
                   <HighlightText
                     text={currentQuestion.content}
@@ -768,7 +768,7 @@ export function PracticeView({
                     <img
                       src={currentQuestion.imageUrl}
                       alt="Hình minh họa câu hỏi"
-                      className="mx-auto max-h-72 w-auto rounded-lg object-contain"
+                      className="mx-auto max-h-64 max-w-full w-auto rounded-lg object-contain sm:max-h-72"
                     />
                   </div>
                 )}
@@ -809,7 +809,7 @@ export function PracticeView({
                       return (
                         <div
                           key={key}
-                          className={`flex w-full items-start gap-3.5 rounded-xl border-2 p-4 text-left ${cardStyle}`}
+                          className={`flex w-full items-start gap-2.5 rounded-xl border-2 p-3 text-left sm:gap-3.5 sm:p-4 ${cardStyle}`}
                         >
                           <span
                             className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-sm font-bold ${badgeStyle}`}
@@ -817,7 +817,7 @@ export function PracticeView({
                             {key}
                           </span>
                           <span
-                            className={`flex-1 leading-relaxed font-medium ${fontClasses.option}`}
+                            className={`min-w-0 flex-1 break-words [overflow-wrap:anywhere] leading-relaxed font-medium ${fontClasses.option}`}
                           >
                             <HighlightText
                               text={currentQuestion.options[key]}
@@ -834,7 +834,7 @@ export function PracticeView({
                         type="button"
                         disabled={isAnswered}
                         onClick={() => handleSelectOption(key)}
-                        className={`flex w-full items-start gap-3.5 rounded-xl border-2 p-4 text-left transition-all disabled:cursor-default ${cardStyle}`}
+                        className={`flex w-full items-start gap-2.5 rounded-xl border-2 p-3 text-left transition-all disabled:cursor-default sm:gap-3.5 sm:p-4 ${cardStyle}`}
                       >
                         <span
                           className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-sm font-bold ${badgeStyle}`}
@@ -842,7 +842,7 @@ export function PracticeView({
                           {key}
                         </span>
                         <span
-                          className={`flex-1 leading-relaxed font-medium ${fontClasses.option}`}
+                          className={`min-w-0 flex-1 break-words [overflow-wrap:anywhere] leading-relaxed font-medium ${fontClasses.option}`}
                         >
                           <HighlightText
                             text={currentQuestion.options[key]}
@@ -909,7 +909,7 @@ export function PracticeView({
                   )}
 
                 {/* Navigation Controls */}
-                <div className="mt-7 flex items-center justify-between border-t border-slate-100 pt-5">
+                <div className="mt-6 flex items-center justify-between gap-2 border-t border-slate-100 pt-4 sm:mt-7 sm:pt-5">
                   <button
                     type="button"
                     disabled={safeIndex === 0}
@@ -917,7 +917,7 @@ export function PracticeView({
                       setCurrentIndex((i) => Math.max(0, i - 1));
                       setManualNavPage(null);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 sm:gap-1.5 sm:px-4 sm:py-2.5 sm:text-sm"
                   >
                     <ChevronLeft className="h-4 w-4" />
                     Câu trước
@@ -936,7 +936,7 @@ export function PracticeView({
                       );
                       setManualNavPage(null);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-40 sm:gap-1.5 sm:px-4 sm:py-2.5 sm:text-sm"
                   >
                     Câu tiếp
                     <ChevronRight className="h-4 w-4" />
@@ -1134,7 +1134,7 @@ export function PracticeView({
                                     </span>
                                   )}
                                 </div>
-                                <span className="truncate text-[11px] font-medium text-slate-500">
+                                <span className="break-words text-[11px] font-medium text-slate-500">
                                   {getQuestionCategories(q).join(' • ')}
                                 </span>
                               </div>

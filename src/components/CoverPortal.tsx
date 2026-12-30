@@ -121,7 +121,7 @@ export function CoverPortal({
               : null;
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#061226] text-white selection:bg-amber-400 selection:text-slate-950">
+    <div className="relative flex min-h-screen flex-col overflow-x-clip bg-[#061226] text-white selection:bg-amber-400 selection:text-slate-950">
       {/* Crisp EVN atmospheric lighting & subtle grid */}
       <div
         aria-hidden="true"
