@@ -10,16 +10,16 @@ import {
   Info,
   RotateCcw,
   Search,
-  Shuffle,
+  Users,
   X,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import type { OptionKey, Question, SiteContentConfig } from '../../types/quiz';
 import {
   computeTaxonomyCounts,
   extractUniqueCategoriesAndTags,
   getQuestionCategories,
-  shuffleArray,
   type TagMatchMode,
 } from '../../utils/examGenerator';
 import {
@@ -262,13 +262,14 @@ export function PracticeView({
   );
 
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedTeamScope, setSelectedTeamScope] = useState<
+    'hotline' | 'xl_qlvh' | null
+  >(null);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [categoryMatchMode, setCategoryMatchMode] =
     useState<TagMatchMode>('any');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tagMatchMode, setTagMatchMode] = useState<TagMatchMode>('any');
-  const [isShuffled, setIsShuffled] = useState<boolean>(false);
-  const [shuffleSeed, setShuffleSeed] = useState<number>(0);
 
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [manualNavPage, setManualNavPage] = useState<number | null>(null);
@@ -280,14 +281,44 @@ export function PracticeView({
 
   const hasSearchQuery = searchQuery.trim().length > 0;
 
+  const isHotlineCategory = (cat: string) =>
+    cat.trim().toLowerCase() === 'hotline';
+
+  const nonHotlineQuestions = useMemo(
+    () =>
+      questions.filter(
+        (q) => !getQuestionCategories(q).some((cat) => isHotlineCategory(cat))
+      ),
+    [questions]
+  );
+
+  const teamScopedQuestions = useMemo(() => {
+    if (selectedTeamScope === 'hotline') return questions;
+    if (selectedTeamScope === 'xl_qlvh') return nonHotlineQuestions;
+    return [];
+  }, [nonHotlineQuestions, questions, selectedTeamScope]);
+
+  const visibleCategories = useMemo(() => {
+    if (selectedTeamScope === 'xl_qlvh') {
+      return categories.filter((c) => !isHotlineCategory(c));
+    }
+    return categories;
+  }, [categories, selectedTeamScope]);
+
   const { categoryCounts: cumulativeCategoryCounts, tagCounts: cumulativeTagCounts } =
     useMemo(
-      () => computeTaxonomyCounts(questions, categories, tags),
-      [questions, categories, tags]
+      () =>
+        computeTaxonomyCounts(
+          selectedTeamScope === null ? [] : teamScopedQuestions,
+          visibleCategories,
+          tags
+        ),
+      [selectedTeamScope, tags, teamScopedQuestions, visibleCategories]
     );
 
   const filteredQuestions = useMemo(() => {
-    const base = questions.filter((q) => {
+    if (selectedTeamScope === null) return [];
+    return teamScopedQuestions.filter((q) => {
       const catMatch = matchesSelectedCategoriesCumulative(
         getQuestionCategories(q),
         selectedCategories,
@@ -301,19 +332,14 @@ export function PracticeView({
       if (!catMatch || !tagMatch) return false;
       return questionMatchesSearch(q, searchQuery);
     });
-    if (!isShuffled) return base;
-    // Use shuffleSeed as a memo trigger when user toggles shuffle or re-shuffles
-    void shuffleSeed;
-    return shuffleArray(base);
   }, [
-    questions,
+    selectedTeamScope,
+    teamScopedQuestions,
     selectedCategories,
     categoryMatchMode,
     selectedTags,
     tagMatchMode,
     searchQuery,
-    isShuffled,
-    shuffleSeed,
   ]);
 
   const safeIndex = Math.min(
@@ -382,10 +408,13 @@ export function PracticeView({
     setCurrentIndex(0);
   };
 
-  const handleToggleShuffle = () => {
-    setIsShuffled((prev) => !prev);
-    setShuffleSeed((s) => s + 1);
+  const handleSelectTeamScope = (scope: 'hotline' | 'xl_qlvh') => {
+    setSelectedTeamScope(scope);
+    if (scope === 'xl_qlvh') {
+      setSelectedCategories((prev) => prev.filter((c) => !isHotlineCategory(c)));
+    }
     setCurrentIndex(0);
+    setManualNavPage(null);
   };
 
   const progressPercent =
@@ -464,19 +493,48 @@ export function PracticeView({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={handleToggleShuffle}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold shadow-2xs transition-colors sm:text-sm ${
-                      isShuffled
-                        ? 'border-blue-300 bg-blue-50 text-blue-700'
-                        : 'border-slate-200/90 bg-white/95 text-slate-700 hover:bg-white'
+                    onClick={() => handleSelectTeamScope('hotline')}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold shadow-2xs transition-all sm:text-sm ${
+                      selectedTeamScope === 'hotline'
+                        ? 'border-sky-600 bg-sky-500 text-white shadow-sm shadow-sky-500/30 hover:bg-sky-600'
+                        : 'border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100'
                     }`}
                   >
-                    <Shuffle className="h-4 w-4" />
-                    <span>
-                      {isShuffled ? 'Đang trộn thứ tự' : 'Trộn câu hỏi'}
+                    <Zap className="h-4 w-4" />
+                    <span>Đội Hotline</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                        selectedTeamScope === 'hotline'
+                          ? 'bg-white/25 text-white'
+                          : 'bg-sky-200/80 text-sky-900'
+                      }`}
+                    >
+                      {questions.length} câu
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTeamScope('xl_qlvh')}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold shadow-2xs transition-all sm:text-sm ${
+                      selectedTeamScope === 'xl_qlvh'
+                        ? 'border-indigo-700 bg-indigo-600 text-white shadow-sm shadow-indigo-600/30 hover:bg-indigo-700'
+                        : 'border-slate-300 bg-white/95 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Users className="h-4 w-4" />
+                    <span>Đội XLĐ/ Đội QLVH</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                        selectedTeamScope === 'xl_qlvh'
+                          ? 'bg-white/25 text-white'
+                          : 'bg-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {nonHotlineQuestions.length} câu
                     </span>
                   </button>
 
@@ -515,13 +573,16 @@ export function PracticeView({
                       <input
                         id="practice-search-input"
                         type="text"
+                        disabled={selectedTeamScope === null}
                         value={searchQuery}
                         onChange={(e) => handleSearchChange(e.target.value)}
                         placeholder={
-                          siteContent.practiceSearchPlaceholder ||
-                          'Tìm nhanh câu hỏi, đáp án...'
+                          selectedTeamScope === null
+                            ? 'Vui lòng chọn Đội Hotline hoặc Đội XLĐ/ Đội QLVH trước...'
+                            : siteContent.practiceSearchPlaceholder ||
+                              'Tìm nhanh câu hỏi, đáp án...'
                         }
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50/90 py-2.5 pl-10 pr-9 text-sm font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/90 py-2.5 pl-10 pr-9 text-sm font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
                       />
                       {searchQuery && (
                         <button
@@ -540,8 +601,9 @@ export function PracticeView({
                   {(categories.length > 0 || tags.length > 0) && (
                     <button
                       type="button"
+                      disabled={selectedTeamScope === null}
                       onClick={() => setIsFilterExpanded((v) => !v)}
-                      className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-bold transition-all sm:text-sm ${
+                      className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm ${
                         isFilterExpanded || activeFilterCount > 0
                           ? 'border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100/80'
                           : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -645,9 +707,9 @@ export function PracticeView({
                 </div>
               )}
               <TaxonomyFilterPanel
-                categories={categories}
+                categories={visibleCategories}
                 tags={tags}
-                totalQuestionCount={questions.length}
+                totalQuestionCount={teamScopedQuestions.length}
                 categoryCounts={cumulativeCategoryCounts}
                 tagCounts={cumulativeTagCounts}
                 selectedCategories={selectedCategories}
@@ -681,7 +743,55 @@ export function PracticeView({
         />
 
       {/* Main Content */}
-      {filteredQuestions.length === 0 ? (
+      {selectedTeamScope === null ? (
+        <div
+          style={frostedStyle}
+          className="evn-orbit-card evn-orbit-blue relative mt-6 rounded-3xl border bg-white/95 p-6 text-center shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md sm:p-10"
+        >
+          <span aria-hidden="true" className="evn-orbit-ring" />
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
+            <Users className="h-6 w-6" />
+          </div>
+          <h2 className="mt-4 text-lg font-extrabold text-slate-900 sm:text-xl">
+            Chọn đội công tác để hiển thị câu hỏi
+          </h2>
+          <p className="mx-auto mt-1.5 max-w-xl text-xs leading-relaxed text-slate-600 sm:text-sm">
+            Vui lòng chọn <strong>Đội Hotline</strong> hoặc{' '}
+            <strong>Đội XLĐ/ Đội QLVH</strong> bên dưới để hệ thống tải đúng bộ
+            câu hỏi tương ứng.
+          </p>
+
+          <div className="mt-6 grid gap-3.5 sm:mx-auto sm:max-w-2xl sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => handleSelectTeamScope('hotline')}
+              className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-sky-400 bg-gradient-to-br from-sky-500 to-sky-600 px-5 py-4 text-white shadow-md shadow-sky-500/25 transition-all hover:-translate-y-0.5 hover:from-sky-600 hover:to-sky-700"
+            >
+              <div className="flex items-center gap-2 text-base font-extrabold">
+                <Zap className="h-5 w-5" />
+                <span>Đội Hotline</span>
+              </div>
+              <span className="text-xs font-medium text-sky-100">
+                Bao gồm cả 3 file trong ngân hàng ({questions.length} câu hỏi)
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectTeamScope('xl_qlvh')}
+              className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-slate-200 bg-white px-5 py-4 text-slate-800 shadow-xs transition-all hover:-translate-y-0.5 hover:border-indigo-400 hover:bg-indigo-50/50"
+            >
+              <div className="flex items-center gap-2 text-base font-extrabold text-slate-900">
+                <Users className="h-5 w-5 text-indigo-600" />
+                <span>Đội XLĐ/ Đội QLVH</span>
+              </div>
+              <span className="text-xs font-medium text-slate-500">
+                Không bao gồm câu hỏi Hotline ({nonHotlineQuestions.length} câu hỏi)
+              </span>
+            </button>
+          </div>
+        </div>
+      ) : filteredQuestions.length === 0 ? (
         <div className="evn-orbit-card evn-orbit-amber evn-orbit-sm mt-8 rounded-2xl border bg-white/90 p-12 text-center backdrop-blur-md">
           <span aria-hidden="true" className="evn-orbit-ring" />
           <p className="text-base font-semibold text-slate-700">
