@@ -20,7 +20,6 @@ export function Navbar({
   section,
   userMode,
   isExamRunning,
-  isAdminAuthenticated,
   siteContent,
   onNavigateCover,
   onNavigateUserHome,
@@ -116,22 +115,17 @@ export function Navbar({
             )}
           </button>
 
-          <button
-            type="button"
-            disabled={isExamRunning}
-            onClick={onNavigateAdmin}
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 sm:py-2 sm:text-sm ${
-              section === 'admin'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'border border-slate-200 bg-white/90 text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'
-            }`}
-          >
-            <ShieldCheck className="h-4 w-4 shrink-0" />
-            <span>{siteContent.navAdminLabel}</span>
-            {isAdminAuthenticated && section !== 'admin' && (
-              <span className="h-2 w-2 rounded-full bg-emerald-500" title="Đã đăng nhập" />
-            )}
-          </button>
+          {section === 'admin' && (
+            <button
+              type="button"
+              disabled={isExamRunning}
+              onClick={onNavigateAdmin}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 sm:py-2 sm:text-sm"
+            >
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              <span>{siteContent.navAdminLabel}</span>
+            </button>
+          )}
         </nav>
       </div>
     </header>
