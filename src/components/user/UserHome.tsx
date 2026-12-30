@@ -9,6 +9,7 @@ import {
   Database,
   Info,
   Layers,
+  Power,
   Sparkles,
 } from 'lucide-react';
 import type { SiteContentConfig } from '../../types/quiz';
@@ -58,6 +59,29 @@ export function UserHome({
     Boolean(siteContent.homeTitle) ||
     Boolean(siteContent.homeDescription) ||
     Boolean(siteContent.homeHeroImageUrl);
+
+  const showStudyCard = canEdit || siteContent.enableStudyMode !== false;
+  const showPracticeCard = canEdit || siteContent.enablePracticeMode !== false;
+  const showExamCard = canEdit || siteContent.enableExamMode !== false;
+  const visibleModeCount =
+    Number(showStudyCard) + Number(showPracticeCard) + Number(showExamCard);
+  const modeGridClass =
+    visibleModeCount === 1
+      ? 'grid gap-4 max-w-md'
+      : visibleModeCount === 2
+        ? 'grid gap-4 md:grid-cols-2'
+        : 'grid gap-4 md:grid-cols-3';
+
+  const handleToggleMode = (
+    key: 'enableStudyMode' | 'enablePracticeMode' | 'enableExamMode'
+  ) => {
+    if (!onSaveSiteContent) return;
+    const current = siteContent[key] !== false;
+    onSaveSiteContent({
+      ...siteContent,
+      [key]: !current,
+    });
+  };
 
   return (
     <div className="relative flex-1 overflow-x-clip">
@@ -166,8 +190,17 @@ export function UserHome({
             )}
 
             {/* 3 Frosted Mode Cards: Học, Ôn tập, Thi thử */}
-            <div className="grid gap-4 md:grid-cols-3">
+            {visibleModeCount === 0 ? (
+              <div
+                style={frostedStyle}
+                className="rounded-3xl border border-slate-200 bg-white/90 p-6 text-center text-sm font-medium text-slate-600 shadow-sm backdrop-blur-md"
+              >
+                Các chế độ học tập hiện đang tạm ẩn bởi Quản trị viên. Vui lòng quay lại sau.
+              </div>
+            ) : (
+            <div className={modeGridClass}>
               {/* Card 0: Học (Xem đáp án trực tiếp) */}
+              {showStudyCard && (
               <div
                 onClick={onStartStudy}
                 role="button"
@@ -180,7 +213,9 @@ export function UserHome({
                   }
                 }}
                 style={frostedStyle}
-                className="evn-orbit-card evn-orbit-emerald group relative flex cursor-pointer flex-col justify-between rounded-3xl border p-5 shadow-[0_14px_36px_-14px_rgba(5,150,105,0.24)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_22px_48px_-14px_rgba(16,185,129,0.34)] focus:outline-none focus:ring-4 focus:ring-emerald-100 sm:p-6"
+                className={`evn-orbit-card evn-orbit-emerald group relative flex cursor-pointer flex-col justify-between rounded-3xl border p-5 shadow-[0_14px_36px_-14px_rgba(5,150,105,0.24)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_22px_48px_-14px_rgba(16,185,129,0.34)] focus:outline-none focus:ring-4 focus:ring-emerald-100 sm:p-6 ${
+                  siteContent.enableStudyMode === false ? 'opacity-65' : ''
+                }`}
               >
                 <span aria-hidden="true" className="evn-orbit-ring" />
                 <div
@@ -195,20 +230,45 @@ export function UserHome({
                     <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-md shadow-emerald-600/25 transition-transform duration-200 group-hover:scale-105">
                       <BookOpenCheck className="h-5 w-5" />
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
                       {siteContent.studyBadge && (
                         <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
                           {siteContent.studyBadge}
                         </span>
                       )}
                       {canEdit && (
-                        <AdminEditButton
-                          label="Sửa"
-                          onClick={() => setEditingSection('study')}
-                        />
+                        <>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleToggleMode('enableStudyMode');
+                            }}
+                            title="Bật hoặc tắt chế độ Học với Người học"
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition-colors ${
+                              siteContent.enableStudyMode !== false
+                                ? 'border-emerald-300 bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                : 'border-rose-300 bg-rose-100 text-rose-800 hover:bg-rose-200'
+                            }`}
+                          >
+                            <Power className="h-3 w-3" />
+                            <span>
+                              {siteContent.enableStudyMode !== false ? 'ON' : 'OFF'}
+                            </span>
+                          </button>
+                          <AdminEditButton
+                            label="Sửa"
+                            onClick={() => setEditingSection('study')}
+                          />
+                        </>
                       )}
                     </div>
                   </div>
+                  {canEdit && siteContent.enableStudyMode === false && (
+                    <div className="mt-2 inline-flex items-center rounded-md bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800">
+                      Đang tắt (ẩn với Người học)
+                    </div>
+                  )}
 
                   {siteContent.studyImageUrl && (
                     <div className="mt-3 overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
@@ -251,8 +311,10 @@ export function UserHome({
                   </span>
                 </div>
               </div>
+              )}
 
               {/* Card 1: Ôn tập */}
+              {showPracticeCard && (
               <div
                 onClick={onStartPractice}
                 role="button"
@@ -265,7 +327,9 @@ export function UserHome({
                   }
                 }}
                 style={frostedStyle}
-                className="evn-orbit-card evn-orbit-blue group relative flex cursor-pointer flex-col justify-between rounded-3xl border p-5 shadow-[0_14px_36px_-14px_rgba(30,64,175,0.24)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_22px_48px_-14px_rgba(37,99,235,0.34)] focus:outline-none focus:ring-4 focus:ring-blue-100 sm:p-6"
+                className={`evn-orbit-card evn-orbit-blue group relative flex cursor-pointer flex-col justify-between rounded-3xl border p-5 shadow-[0_14px_36px_-14px_rgba(30,64,175,0.24)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_22px_48px_-14px_rgba(37,99,235,0.34)] focus:outline-none focus:ring-4 focus:ring-blue-100 sm:p-6 ${
+                  siteContent.enablePracticeMode === false ? 'opacity-65' : ''
+                }`}
               >
                 <span aria-hidden="true" className="evn-orbit-ring" />
                 <div
@@ -280,20 +344,45 @@ export function UserHome({
                     <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-md shadow-blue-600/25 transition-transform duration-200 group-hover:scale-105">
                       <BookOpen className="h-6 w-6" />
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
                       {siteContent.practiceBadge && (
                         <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700">
                           {siteContent.practiceBadge}
                         </span>
                       )}
                       {canEdit && (
-                        <AdminEditButton
-                          label="Sửa"
-                          onClick={() => setEditingSection('practice')}
-                        />
+                        <>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleToggleMode('enablePracticeMode');
+                            }}
+                            title="Bật hoặc tắt chế độ Ôn tập với Người học"
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition-colors ${
+                              siteContent.enablePracticeMode !== false
+                                ? 'border-emerald-300 bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                : 'border-rose-300 bg-rose-100 text-rose-800 hover:bg-rose-200'
+                            }`}
+                          >
+                            <Power className="h-3 w-3" />
+                            <span>
+                              {siteContent.enablePracticeMode !== false ? 'ON' : 'OFF'}
+                            </span>
+                          </button>
+                          <AdminEditButton
+                            label="Sửa"
+                            onClick={() => setEditingSection('practice')}
+                          />
+                        </>
                       )}
                     </div>
                   </div>
+                  {canEdit && siteContent.enablePracticeMode === false && (
+                    <div className="mt-2 inline-flex items-center rounded-md bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800">
+                      Đang tắt (ẩn với Người học)
+                    </div>
+                  )}
 
                   {siteContent.practiceImageUrl && (
                     <div className="mt-3 overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
@@ -336,8 +425,10 @@ export function UserHome({
                   </span>
                 </div>
               </div>
+              )}
 
               {/* Card 2: Thi thử */}
+              {showExamCard && (
               <div
                 onClick={onStartExam}
                 role="button"
@@ -350,7 +441,9 @@ export function UserHome({
                   }
                 }}
                 style={frostedStyle}
-                className="evn-orbit-card evn-orbit-amber group relative flex cursor-pointer flex-col justify-between rounded-3xl border p-5 shadow-[0_14px_36px_-14px_rgba(217,119,6,0.24)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_22px_48px_-14px_rgba(249,115,22,0.34)] focus:outline-none focus:ring-4 focus:ring-amber-100 sm:p-6"
+                className={`evn-orbit-card evn-orbit-amber group relative flex cursor-pointer flex-col justify-between rounded-3xl border p-5 shadow-[0_14px_36px_-14px_rgba(217,119,6,0.24)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_22px_48px_-14px_rgba(249,115,22,0.34)] focus:outline-none focus:ring-4 focus:ring-amber-100 sm:p-6 ${
+                  siteContent.enableExamMode === false ? 'opacity-65' : ''
+                }`}
               >
                 <span aria-hidden="true" className="evn-orbit-ring" />
                 <div
@@ -365,21 +458,46 @@ export function UserHome({
                     <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md shadow-amber-500/25 transition-transform duration-200 group-hover:scale-105">
                       <ClipboardCheck className="h-6 w-6" />
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
                       {siteContent.examBadge && (
                         <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">
                           {siteContent.examBadge}
                         </span>
                       )}
                       {canEdit && (
-                        <AdminEditButton
-                          label="Sửa"
-                          variant="amber"
-                          onClick={() => setEditingSection('exam')}
-                        />
+                        <>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleToggleMode('enableExamMode');
+                            }}
+                            title="Bật hoặc tắt chế độ Thi thử với Người học"
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition-colors ${
+                              siteContent.enableExamMode !== false
+                                ? 'border-emerald-300 bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                : 'border-rose-300 bg-rose-100 text-rose-800 hover:bg-rose-200'
+                            }`}
+                          >
+                            <Power className="h-3 w-3" />
+                            <span>
+                              {siteContent.enableExamMode !== false ? 'ON' : 'OFF'}
+                            </span>
+                          </button>
+                          <AdminEditButton
+                            label="Sửa"
+                            variant="amber"
+                            onClick={() => setEditingSection('exam')}
+                          />
+                        </>
                       )}
                     </div>
                   </div>
+                  {canEdit && siteContent.enableExamMode === false && (
+                    <div className="mt-2 inline-flex items-center rounded-md bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800">
+                      Đang tắt (ẩn với Người học)
+                    </div>
+                  )}
 
                   {siteContent.examImageUrl && (
                     <div className="mt-3 overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
@@ -422,7 +540,9 @@ export function UserHome({
                   </span>
                 </div>
               </div>
+              )}
             </div>
+            )}
 
             {(siteContent.homeNote || canEdit) && (
               <div
@@ -477,6 +597,7 @@ export function UserHome({
           study: {
             title: 'Chỉnh sửa Thẻ chế độ Học',
             fields: [
+              { key: 'enableStudyMode', label: 'Hiển thị chế độ Học cho Người học (ON / OFF)', type: 'checkbox' },
               { key: 'studyBadge', label: 'Nhãn thẻ', type: 'text' },
               { key: 'studyTitle', label: 'Tiêu đề thẻ', type: 'text' },
               { key: 'studyDescription', label: 'Mô tả thẻ', type: 'textarea', rows: 2 },
@@ -488,6 +609,7 @@ export function UserHome({
           practice: {
             title: 'Chỉnh sửa Thẻ chế độ Ôn tập',
             fields: [
+              { key: 'enablePracticeMode', label: 'Hiển thị chế độ Ôn tập cho Người học (ON / OFF)', type: 'checkbox' },
               { key: 'practiceBadge', label: 'Nhãn thẻ', type: 'text' },
               { key: 'practiceTitle', label: 'Tiêu đề thẻ', type: 'text' },
               { key: 'practiceDescription', label: 'Mô tả thẻ', type: 'textarea', rows: 2 },
@@ -499,6 +621,7 @@ export function UserHome({
           exam: {
             title: 'Chỉnh sửa Thẻ chế độ Thi thử',
             fields: [
+              { key: 'enableExamMode', label: 'Hiển thị chế độ Thi thử cho Người học (ON / OFF)', type: 'checkbox' },
               { key: 'examBadge', label: 'Nhãn thẻ', type: 'text' },
               { key: 'examTitle', label: 'Tiêu đề thẻ', type: 'text' },
               { key: 'examDescription', label: 'Mô tả thẻ', type: 'textarea', rows: 2 },

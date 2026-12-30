@@ -170,24 +170,49 @@ export function AdminSiteContentModal({
             {fields.map((field) => {
               const value = draft[field.key];
               if (field.type === 'checkbox') {
+                const enabled = Boolean(value);
                 return (
-                  <label
+                  <button
                     key={field.key}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-800"
+                    type="button"
+                    role="switch"
+                    aria-checked={enabled}
+                    onClick={() =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        [field.key]: !enabled,
+                      }))
+                    }
+                    className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm font-semibold transition-colors ${
+                      enabled
+                        ? 'border-emerald-300 bg-emerald-50/80 text-emerald-950'
+                        : 'border-slate-200 bg-slate-100/80 text-slate-700'
+                    }`}
                   >
-                    <input
-                      type="checkbox"
-                      checked={Boolean(value)}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          [field.key]: e.target.checked,
-                        }))
-                      }
-                      className="h-4 w-4 accent-blue-700"
-                    />
                     <span>{field.label}</span>
-                  </label>
+                    <span className="inline-flex shrink-0 items-center gap-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${
+                          enabled
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-slate-400 text-white'
+                        }`}
+                      >
+                        {enabled ? 'ON' : 'OFF'}
+                      </span>
+                      <span
+                        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                          enabled ? 'bg-emerald-600' : 'bg-slate-300'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                            enabled ? 'translate-x-4.5' : 'translate-x-0.5'
+                          }`}
+                        />
+                      </span>
+                    </span>
+                  </button>
                 );
               }
 

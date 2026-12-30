@@ -408,6 +408,12 @@ export function mergeSiteContent(partial: Partial<SiteContentConfig>): SiteConte
     examPreviewNotes: Array.isArray(partial.examPreviewNotes)
       ? partial.examPreviewNotes
       : DEFAULT_SITE_CONTENT.examPreviewNotes,
+    enableStudyMode:
+      partial.enableStudyMode ?? DEFAULT_SITE_CONTENT.enableStudyMode,
+    enablePracticeMode:
+      partial.enablePracticeMode ?? DEFAULT_SITE_CONTENT.enablePracticeMode,
+    enableExamMode:
+      partial.enableExamMode ?? DEFAULT_SITE_CONTENT.enableExamMode,
     customBlocks: Array.isArray(partial.customBlocks)
       ? partial.customBlocks
       : DEFAULT_SITE_CONTENT.customBlocks,

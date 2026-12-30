@@ -178,6 +178,7 @@ export interface SiteContentConfig {
   homeHeroImageUrl: string;
   homeHeroImageHeight: number;
   homeNote: string;
+  enableStudyMode: boolean;
   studyBadge: string;
   studyTitle: string;
   studyDescription: string;
@@ -187,6 +188,7 @@ export interface SiteContentConfig {
   studyPageTitle: string;
   studyPageSubtitle: string;
   studySearchNote: string;
+  enablePracticeMode: boolean;
   practiceBadge: string;
   practiceTitle: string;
   practiceDescription: string;
@@ -198,6 +200,7 @@ export interface SiteContentConfig {
   practiceSearchPlaceholder: string;
   practiceSearchNote: string;
   practiceBottomNote: string;
+  enableExamMode: boolean;
   examBadge: string;
   examTitle: string;
   examDescription: string;

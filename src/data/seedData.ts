@@ -46,6 +46,7 @@ export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
   homeHeroImageUrl: '',
   homeHeroImageHeight: 220,
   homeNote: '',
+  enableStudyMode: true,
   studyBadge: 'Xem đáp án ngay',
   studyTitle: 'Học',
   studyDescription:
@@ -62,6 +63,7 @@ export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
     'Hiển thị sẵn đáp án đúng & giải thích • Không cần chọn đáp án',
   studySearchNote:
     '• Gõ từ khóa hoặc con số (có dấu hay không dấu đều được) để lọc nhanh câu hỏi, đáp án và giải thích.\n• Khi đang tìm kiếm, ô "Kết quả tìm kiếm" bên phải tự động mở rộng và hiển thị sẵn đáp án đúng để tra cứu nhanh.\n• Nhấn "Bộ lọc" để lọc theo nhóm kiến thức hoặc bậc thi; bấm vào từng câu bên phải để mở xem chi tiết.',
+  enablePracticeMode: true,
   practiceBadge: 'Tự học linh hoạt',
   practiceTitle: 'Ôn tập',
   practiceDescription:
@@ -80,6 +82,7 @@ export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
   practiceSearchNote:
     '• Gõ từ khóa hoặc con số (có dấu hay không dấu đều được) để lọc nhanh câu hỏi, đáp án và giải thích.\n• Khi đang tìm kiếm, ô "Kết quả tìm kiếm" bên phải tự động mở rộng và hiển thị sẵn đáp án đúng để tra cứu nhanh.\n• Nhấn "Bộ lọc" để lọc theo nhóm kiến thức hoặc bậc thi; bấm vào từng câu bên phải để mở xem chi tiết.',
   practiceBottomNote: '',
+  enableExamMode: true,
   examBadge: 'Mô phỏng kỳ thi thật',
   examTitle: 'Thi thử',
   examDescription:

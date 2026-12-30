@@ -989,13 +989,98 @@ export function SiteContentManager({
               </div>
             </div>
 
+            {/* Mode ON/OFF quick toggles + Study, Practice & Exam cards on Home */}
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                    Bật / Tắt chế độ chọn (Học / Ôn tập / Thi thử)
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Tắt chế độ nào thì thẻ chế độ đó sẽ ẩn khỏi màn hình Người học.
+                  </p>
+                </div>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                {(
+                  [
+                    {
+                      key: 'enableStudyMode',
+                      label: form.studyTitle || 'Học',
+                      accent: 'emerald',
+                    },
+                    {
+                      key: 'enablePracticeMode',
+                      label: form.practiceTitle || 'Ôn tập',
+                      accent: 'blue',
+                    },
+                    {
+                      key: 'enableExamMode',
+                      label: form.examTitle || 'Thi thử',
+                      accent: 'amber',
+                    },
+                  ] as const
+                ).map((item) => {
+                  const enabled = form[item.key] !== false;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      role="switch"
+                      aria-checked={enabled}
+                      onClick={() =>
+                        setForm((s) => ({
+                          ...s,
+                          [item.key]: !(s[item.key] !== false),
+                        }))
+                      }
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-sm font-semibold transition-colors ${
+                        enabled
+                          ? 'border-emerald-300 bg-emerald-50/70 text-emerald-950'
+                          : 'border-slate-200 bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      <span className="truncate">{item.label}</span>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+                          enabled
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-slate-400 text-white'
+                        }`}
+                      >
+                        {enabled ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Study, Practice & Exam cards on Home */}
             <div className="grid gap-4 lg:grid-cols-3">
               {/* Study card */}
               <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/30 p-4 space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                  Thẻ Học (trên Trang chủ)
-                </h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                    Thẻ Học (trên Trang chủ)
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((s) => ({
+                        ...s,
+                        enableStudyMode: s.enableStudyMode === false,
+                      }))
+                    }
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      form.enableStudyMode !== false
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-slate-300 text-slate-700'
+                    }`}
+                  >
+                    {form.enableStudyMode !== false ? 'ON' : 'OFF'}
+                  </button>
+                </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-600">
@@ -1113,9 +1198,27 @@ export function SiteContentManager({
 
               {/* Practice card */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-blue-700">
-                  Thẻ Ôn tập (trên Trang chủ)
-                </h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-blue-700">
+                    Thẻ Ôn tập (trên Trang chủ)
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((s) => ({
+                        ...s,
+                        enablePracticeMode: s.enablePracticeMode === false,
+                      }))
+                    }
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      form.enablePracticeMode !== false
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-slate-300 text-slate-700'
+                    }`}
+                  >
+                    {form.enablePracticeMode !== false ? 'ON' : 'OFF'}
+                  </button>
+                </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-600">
@@ -1233,9 +1336,27 @@ export function SiteContentManager({
 
               {/* Exam card */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-amber-700">
-                  Thẻ Thi thử (trên Trang chủ)
-                </h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-amber-700">
+                    Thẻ Thi thử (trên Trang chủ)
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((s) => ({
+                        ...s,
+                        enableExamMode: s.enableExamMode === false,
+                      }))
+                    }
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      form.enableExamMode !== false
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-slate-300 text-slate-700'
+                    }`}
+                  >
+                    {form.enableExamMode !== false ? 'ON' : 'OFF'}
+                  </button>
+                </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-600">

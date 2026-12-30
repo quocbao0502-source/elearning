@@ -130,6 +130,7 @@ export function App() {
   });
 
   const isAdminAuthRef = useRef(isAdminAuth);
+  const cloudStatusRef = useRef(cloudSync.status);
   const latestDataRef = useRef({
     questions,
     examConfigs,
@@ -142,6 +143,10 @@ export function App() {
   useEffect(() => {
     isAdminAuthRef.current = isAdminAuth;
   }, [isAdminAuth]);
+
+  useEffect(() => {
+    cloudStatusRef.current = cloudSync.status;
+  }, [cloudSync.status]);
 
   useEffect(() => {
     latestDataRef.current = {
@@ -328,6 +333,7 @@ export function App() {
   useEffect(() => {
     const unsubscribe = subscribeStorageSave((section) => {
       if (!getAdminAuthenticated()) return;
+      if (cloudStatusRef.current === 'local-only') return;
       markLocalSectionDirty(section);
       pendingCloudSectionsRef.current.add(section);
       if (pushTimerRef.current !== null) {
@@ -1175,7 +1181,8 @@ export function App() {
                 onBackToUser={navigateToUserHome}
               />
             )
-          ) : userMode === 'study' ? (
+          ) : userMode === 'study' &&
+            (isAdminAuth || siteContent.enableStudyMode !== false) ? (
             <PracticeView
               mode="study"
               questions={questions}
@@ -1187,7 +1194,8 @@ export function App() {
               onSaveSiteContent={handleSaveSiteContent}
               onBackHome={() => setUserMode('home')}
             />
-          ) : userMode === 'practice' ? (
+          ) : userMode === 'practice' &&
+            (isAdminAuth || siteContent.enablePracticeMode !== false) ? (
             <PracticeView
               mode="practice"
               questions={questions}
@@ -1199,7 +1207,8 @@ export function App() {
               onSaveSiteContent={handleSaveSiteContent}
               onBackHome={() => setUserMode('home')}
             />
-          ) : userMode === 'exam' ? (
+          ) : userMode === 'exam' &&
+            (isAdminAuth || siteContent.enableExamMode !== false) ? (
             <ExamFlow
               questions={questions}
               examConfigs={examConfigs}
