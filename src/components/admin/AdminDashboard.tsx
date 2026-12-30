@@ -154,6 +154,7 @@ export function AdminDashboard({
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('questions');
   const [showResetConfirmModal, setShowResetConfirmModal] = useState(false);
+  const [showLogoutConfirmModal, setShowLogoutConfirmModal] = useState(false);
   const [isEditingBanner, setIsEditingBanner] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
   const [tabDrafts, setTabDrafts] = useState({
@@ -320,7 +321,7 @@ export function AdminDashboard({
 
           <button
             type="button"
-            onClick={onLogout}
+            onClick={() => setShowLogoutConfirmModal(true)}
             className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-700 sm:text-sm"
           >
             <LogOut className="h-4 w-4" />
@@ -706,6 +707,81 @@ export function AdminDashboard({
                 >
                   <RotateCcw className="h-4 w-4" />
                   <span>Xác nhận khôi phục</span>
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+      {showLogoutConfirmModal &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/65 p-3 backdrop-blur-xs sm:p-4"
+            onClick={() => setShowLogoutConfirmModal(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="logout-confirm-title"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md overflow-hidden rounded-2xl border-2 border-sky-300 bg-gradient-to-br from-sky-500 via-sky-600 to-blue-600 text-white shadow-[0_24px_60px_-15px_rgba(2,132,199,0.75)]"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-sky-300/40 px-5 py-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/30 bg-white/15 text-white">
+                    <LogOut className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3
+                      id="logout-confirm-title"
+                      className="text-base font-extrabold tracking-tight text-white"
+                    >
+                      Xác nhận đăng xuất Quản trị
+                    </h3>
+                    <p className="text-xs font-medium text-sky-100">
+                      Thoát phiên làm việc của Quản trị viên
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowLogoutConfirmModal(false)}
+                  aria-label="Đóng"
+                  className="rounded-lg p-1 text-sky-100 hover:bg-white/15 hover:text-white"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="space-y-3 px-5 py-4 text-sm leading-relaxed text-sky-50">
+                <p>
+                  Bạn có chắc chắn muốn{' '}
+                  <strong className="text-white">đăng xuất khỏi quyền Quản trị</strong>{' '}
+                  ngay bây giờ không?
+                </p>
+                <div className="rounded-xl border border-white/25 bg-sky-900/30 px-3.5 py-2.5 text-xs text-sky-100">
+                  Các thay đổi bạn đã lưu vẫn được giữ nguyên; sau khi đăng xuất bạn có thể tiếp tục xem giao diện như Người học.
+                </div>
+              </div>
+
+              <div className="flex flex-col-reverse gap-2 border-t border-sky-300/40 bg-sky-900/25 px-5 py-3.5 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowLogoutConfirmModal(false)}
+                  className="inline-flex items-center justify-center rounded-xl border border-white/45 bg-white/15 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-white/25 sm:text-sm"
+                >
+                  Hủy, ở lại Quản trị
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowLogoutConfirmModal(false);
+                    onLogout();
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-sky-800 shadow-sm transition-colors hover:bg-sky-50 sm:text-sm"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>Xác nhận đăng xuất</span>
                 </button>
               </div>
             </div>
