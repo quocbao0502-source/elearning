@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
+  AlertTriangle,
   Check,
   Cloud,
   CloudOff,
@@ -151,6 +153,7 @@ export function AdminDashboard({
   onLogout,
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('questions');
+  const [showResetConfirmModal, setShowResetConfirmModal] = useState(false);
   const [isEditingBanner, setIsEditingBanner] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
   const [tabDrafts, setTabDrafts] = useState({
@@ -308,15 +311,7 @@ export function AdminDashboard({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => {
-              if (
-                window.confirm(
-                  'Khôi phục lại toàn bộ câu hỏi mẫu, đề mục mặc định, cấu hình thi và nội dung trang chủ ban đầu? Dữ liệu thay đổi hiện tại sẽ bị ghi đè.'
-                )
-              ) {
-                onResetToSeed();
-              }
-            }}
+            onClick={() => setShowResetConfirmModal(true)}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 sm:text-sm"
           >
             <RotateCcw className="h-4 w-4" />
@@ -639,6 +634,84 @@ export function AdminDashboard({
         )}
       </div>
       </div>
+
+      {showResetConfirmModal &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-xs sm:p-4"
+            onClick={() => setShowResetConfirmModal(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="reset-seed-confirm-title"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md overflow-hidden rounded-2xl border-2 border-emerald-500/70 bg-gradient-to-br from-[#052e16] via-[#064e3b] to-[#065f46] text-white shadow-[0_24px_60px_-15px_rgba(6,78,59,0.85)]"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-emerald-600/50 px-5 py-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-400/40 bg-emerald-800/80 text-amber-300">
+                    <AlertTriangle className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3
+                      id="reset-seed-confirm-title"
+                      className="text-base font-extrabold tracking-tight text-white"
+                    >
+                      Xác nhận khôi phục dữ liệu mẫu
+                    </h3>
+                    <p className="text-xs font-medium text-emerald-200/90">
+                      Kiểm tra kỹ để tránh nhấn nhầm khi muốn Đăng xuất
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowResetConfirmModal(false)}
+                  aria-label="Đóng"
+                  className="rounded-lg p-1 text-emerald-200 hover:bg-emerald-800/70 hover:text-white"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="space-y-3 px-5 py-4 text-sm leading-relaxed text-emerald-50">
+                <p>
+                  Thao tác này sẽ <strong>ghi đè toàn bộ thay đổi hiện tại</strong>{' '}
+                  (ngân hàng câu hỏi, đề mục &amp; thẻ, cấu hình thi thử và nội dung giao diện)
+                  về bộ dữ liệu mặc định ban đầu.
+                </p>
+                <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/60 px-3.5 py-2.5 text-xs text-emerald-200">
+                  Nếu bạn chỉ muốn thoát tài khoản Quản trị, hãy chọn{' '}
+                  <strong className="text-white">Hủy</strong> và nhấn nút{' '}
+                  <strong className="text-rose-300">Đăng xuất</strong> màu đỏ ở kế bên.
+                </div>
+              </div>
+
+              <div className="flex flex-col-reverse gap-2 border-t border-emerald-600/50 bg-emerald-950/45 px-5 py-3.5 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowResetConfirmModal(false)}
+                  className="inline-flex items-center justify-center rounded-xl border border-emerald-400/50 bg-emerald-900/70 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-emerald-800 sm:text-sm"
+                >
+                  Hủy, giữ nguyên dữ liệu
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowResetConfirmModal(false);
+                    onResetToSeed();
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-emerald-950 shadow-sm transition-colors hover:bg-emerald-400 sm:text-sm"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  <span>Xác nhận khôi phục</span>
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
