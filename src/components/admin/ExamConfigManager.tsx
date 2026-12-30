@@ -569,33 +569,33 @@ export function ExamConfigManager({
       {isModalOpen &&
         createPortal(
           <div
-            className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-xs sm:p-6"
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/65 p-2.5 backdrop-blur-xs sm:p-4"
             onClick={() => setIsModalOpen(false)}
           >
             <div
-              className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+              className="flex max-h-[calc(100dvh-20px)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:max-h-[calc(100dvh-32px)]"
               onClick={(e) => e.stopPropagation()}
             >
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-white px-5 py-4 sm:px-6">
-              <h3 className="text-lg font-bold text-slate-900">
-                {formState.id
-                  ? 'Chỉnh sửa hình thức thi thử'
-                  : 'Tạo hình thức thi thử mới'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+              <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-white px-4 py-3 sm:px-6 sm:py-3.5">
+                <h3 className="text-base font-bold text-slate-900 sm:text-lg">
+                  {formState.id
+                    ? 'Chỉnh sửa hình thức thi thử'
+                    : 'Tạo hình thức thi thử mới'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
 
-            <form
-              onSubmit={handleSubmit}
-              className="flex min-h-0 flex-1 flex-col"
-            >
-              <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 sm:px-6">
+              <form
+                onSubmit={handleSubmit}
+                className="flex min-h-0 flex-1 flex-col overflow-hidden"
+              >
+                <div className="max-h-[calc(100dvh-145px)] flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
               <div>
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
                   Tên hình thức thi *
@@ -1335,7 +1335,7 @@ export function ExamConfigManager({
               </label>
               </div>
 
-              <div className="flex shrink-0 justify-end gap-2.5 border-t border-slate-100 bg-slate-50/90 px-5 py-3.5 sm:px-6">
+              <div className="flex shrink-0 justify-end gap-2.5 border-t border-slate-100 bg-slate-50/90 px-4 py-3 sm:px-6 sm:py-3.5">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
