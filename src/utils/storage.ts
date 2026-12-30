@@ -4,6 +4,7 @@ import {
   DEFAULT_TAGS,
   SEED_EXAM_CONFIGS,
   SEED_QUESTIONS,
+  SEED_UPLOADED_FILES,
 } from '../data/seedData';
 import type {
   ExamConfig,
@@ -98,6 +99,50 @@ function persistKey(key: string, value: unknown): boolean {
   }
 }
 
+const LEGACY_SEED_IDS = new Set(
+  Array.from({ length: 20 }, (_, i) => `q-${String(i + 1).padStart(2, '0')}`)
+);
+const LEGACY_SEED_CATEGORIES = new Set([
+  'An toàn điện',
+  'Vận hành lưới điện',
+  'Thiết bị & Trạm biến áp',
+  'Quy trình & Pháp chế EVN',
+]);
+const LEGACY_SEED_TAGS = new Set([
+  'Giữ bậc',
+  'Nâng bậc',
+  'Bậc 3 lên 4',
+  'Bậc 4 lên 5',
+]);
+
+let legacySeedQuestionsUpgraded = false;
+
+function isLegacySeedQuestions(items: unknown): items is Question[] {
+  return (
+    Array.isArray(items) &&
+    items.length > 0 &&
+    items.length <= 20 &&
+    items.every(
+      (item) =>
+        item !== null &&
+        typeof item === 'object' &&
+        typeof (item as { id?: unknown }).id === 'string' &&
+        LEGACY_SEED_IDS.has((item as { id: string }).id)
+    )
+  );
+}
+
+function isLegacyStringList(
+  items: string[],
+  legacySet: Set<string>
+): boolean {
+  return (
+    items.length > 0 &&
+    items.length <= legacySet.size &&
+    items.every((item) => legacySet.has(item))
+  );
+}
+
 export function loadQuestions(): Question[] {
   try {
     const raw = localStorage.getItem(QUESTIONS_KEY);
@@ -110,6 +155,11 @@ export function loadQuestions(): Question[] {
     }
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) {
+      persistKey(QUESTIONS_KEY, SEED_QUESTIONS);
+      return SEED_QUESTIONS;
+    }
+    if (isLegacySeedQuestions(parsed)) {
+      legacySeedQuestionsUpgraded = true;
       persistKey(QUESTIONS_KEY, SEED_QUESTIONS);
       return SEED_QUESTIONS;
     }
@@ -181,20 +231,27 @@ export function saveExamConfigs(configs: ExamConfig[]): void {
   persistKey(EXAM_CONFIGS_KEY, configs);
 }
 
+function mergeOrderedWithDefaults(
+  defaults: string[],
+  extras: string[]
+): string[] {
+  const defaultSet = new Set(defaults);
+  const sortedExtras = Array.from(new Set(extras))
+    .filter((item) => item && !defaultSet.has(item))
+    .sort((a, b) => a.localeCompare(b, 'vi'));
+  return [...defaults, ...sortedExtras];
+}
+
 function buildInitialCategories(questions: Question[]): string[] {
   const fromQuestions = questions.flatMap((q) => getQuestionCategories(q));
-  return Array.from(new Set([...DEFAULT_CATEGORIES, ...fromQuestions])).sort(
-    (a, b) => a.localeCompare(b, 'vi')
-  );
+  return mergeOrderedWithDefaults(DEFAULT_CATEGORIES, fromQuestions);
 }
 
 function buildInitialTags(questions: Question[]): string[] {
   const fromQuestions = questions.flatMap((q) =>
     q.tags.map((t) => t.trim()).filter(Boolean)
   );
-  return Array.from(new Set([...DEFAULT_TAGS, ...fromQuestions])).sort((a, b) =>
-    a.localeCompare(b, 'vi')
-  );
+  return mergeOrderedWithDefaults(DEFAULT_TAGS, fromQuestions);
 }
 
 export function loadCategories(fallbackQuestions?: Question[]): string[] {
@@ -216,7 +273,17 @@ export function loadCategories(fallbackQuestions?: Question[]): string[] {
       persistKey(CATEGORIES_KEY, initial);
       return initial;
     }
-    return parsed.filter((item): item is string => typeof item === 'string');
+    const valid = parsed.filter(
+      (item): item is string => typeof item === 'string'
+    );
+    if (isLegacyStringList(valid, LEGACY_SEED_CATEGORIES)) {
+      const upgraded = buildInitialCategories(
+        fallbackQuestions ?? loadQuestions()
+      );
+      persistKey(CATEGORIES_KEY, upgraded);
+      return upgraded;
+    }
+    return valid;
   } catch {
     return DEFAULT_CATEGORIES;
   }
@@ -241,7 +308,15 @@ export function loadTags(fallbackQuestions?: Question[]): string[] {
       persistKey(TAGS_KEY, initial);
       return initial;
     }
-    return parsed.filter((item): item is string => typeof item === 'string');
+    const valid = parsed.filter(
+      (item): item is string => typeof item === 'string'
+    );
+    if (isLegacyStringList(valid, LEGACY_SEED_TAGS)) {
+      const upgraded = buildInitialTags(fallbackQuestions ?? loadQuestions());
+      persistKey(TAGS_KEY, upgraded);
+      return upgraded;
+    }
+    return valid;
   } catch {
     return DEFAULT_TAGS;
   }
@@ -331,12 +406,23 @@ export function saveSiteContent(content: SiteContentConfig): boolean {
 export function loadUploadedFiles(): UploadedFileRecord[] {
   try {
     const raw = localStorage.getItem(UPLOADED_FILES_KEY);
-    if (!raw || raw === IDB_MARKER) return [];
+    if (raw === IDB_MARKER) return [];
+    if (raw === null) {
+      persistKey(UPLOADED_FILES_KEY, SEED_UPLOADED_FILES);
+      return SEED_UPLOADED_FILES;
+    }
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) {
+      persistKey(UPLOADED_FILES_KEY, SEED_UPLOADED_FILES);
+      return SEED_UPLOADED_FILES;
+    }
+    if (parsed.length === 0 && legacySeedQuestionsUpgraded) {
+      persistKey(UPLOADED_FILES_KEY, SEED_UPLOADED_FILES);
+      return SEED_UPLOADED_FILES;
+    }
     return parsed;
   } catch {
-    return [];
+    return SEED_UPLOADED_FILES;
   }
 }
 
@@ -383,20 +469,59 @@ export async function hydrateAllFromIdb(): Promise<{
     idbGet<UploadedFileRecord[]>(UPLOADED_FILES_KEY),
   ]);
 
+  const upgradedFromLegacyQuestions = isLegacySeedQuestions(idbQuestions);
+  const resolvedQuestions = upgradedFromLegacyQuestions
+    ? SEED_QUESTIONS
+    : Array.isArray(idbQuestions)
+      ? idbQuestions
+      : undefined;
+
+  if (upgradedFromLegacyQuestions) {
+    persistKey(QUESTIONS_KEY, SEED_QUESTIONS);
+  }
+
+  let resolvedCategories = Array.isArray(idbCategories)
+    ? idbCategories
+    : undefined;
+  if (
+    resolvedCategories &&
+    isLegacyStringList(resolvedCategories, LEGACY_SEED_CATEGORIES)
+  ) {
+    resolvedCategories = buildInitialCategories(
+      resolvedQuestions ?? SEED_QUESTIONS
+    );
+    persistKey(CATEGORIES_KEY, resolvedCategories);
+  }
+
+  let resolvedTags = Array.isArray(idbTags) ? idbTags : undefined;
+  if (resolvedTags && isLegacyStringList(resolvedTags, LEGACY_SEED_TAGS)) {
+    resolvedTags = buildInitialTags(resolvedQuestions ?? SEED_QUESTIONS);
+    persistKey(TAGS_KEY, resolvedTags);
+  }
+
+  let resolvedUploadedFiles = Array.isArray(idbUploadedFiles)
+    ? idbUploadedFiles
+    : undefined;
+  if (
+    upgradedFromLegacyQuestions &&
+    (!resolvedUploadedFiles || resolvedUploadedFiles.length === 0)
+  ) {
+    resolvedUploadedFiles = SEED_UPLOADED_FILES;
+    persistKey(UPLOADED_FILES_KEY, SEED_UPLOADED_FILES);
+  }
+
   return {
-    questions: Array.isArray(idbQuestions) ? idbQuestions : undefined,
+    questions: resolvedQuestions,
     configs: Array.isArray(idbConfigs)
       ? normalizeExamConfigs(idbConfigs)
       : undefined,
-    categories: Array.isArray(idbCategories) ? idbCategories : undefined,
-    tags: Array.isArray(idbTags) ? idbTags : undefined,
+    categories: resolvedCategories,
+    tags: resolvedTags,
     siteContent:
       idbSiteContent && typeof idbSiteContent === 'object'
         ? mergeSiteContent(idbSiteContent)
         : undefined,
-    uploadedFiles: Array.isArray(idbUploadedFiles)
-      ? idbUploadedFiles
-      : undefined,
+    uploadedFiles: resolvedUploadedFiles,
   };
 }
 
@@ -408,27 +533,23 @@ export function resetAllToSeedData(): {
   siteContent: SiteContentConfig;
   uploadedFiles: UploadedFileRecord[];
 } {
-  const sortedDefaultCategories = [...DEFAULT_CATEGORIES].sort((a, b) =>
-    a.localeCompare(b, 'vi')
-  );
-  const sortedDefaultTags = [...DEFAULT_TAGS].sort((a, b) =>
-    a.localeCompare(b, 'vi')
-  );
+  const defaultCategories = [...DEFAULT_CATEGORIES];
+  const defaultTags = [...DEFAULT_TAGS];
 
   saveQuestions(SEED_QUESTIONS);
   saveExamConfigs(SEED_EXAM_CONFIGS);
-  saveCategories(sortedDefaultCategories);
-  saveTags(sortedDefaultTags);
+  saveCategories(defaultCategories);
+  saveTags(defaultTags);
   saveSiteContent(DEFAULT_SITE_CONTENT);
-  saveUploadedFiles([]);
+  saveUploadedFiles(SEED_UPLOADED_FILES);
 
   return {
     questions: SEED_QUESTIONS,
     configs: SEED_EXAM_CONFIGS,
-    categories: sortedDefaultCategories,
-    tags: sortedDefaultTags,
+    categories: defaultCategories,
+    tags: defaultTags,
     siteContent: DEFAULT_SITE_CONTENT,
-    uploadedFiles: [],
+    uploadedFiles: SEED_UPLOADED_FILES,
   };
 }
 

@@ -5,12 +5,9 @@ import {
   ArrowRight,
   Award,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Clock,
-  Filter,
   Flag,
   HelpCircle,
   Info,
@@ -18,9 +15,7 @@ import {
   RotateCcw,
   Send,
   ShieldCheck,
-  SlidersHorizontal,
   TrendingUp,
-  X,
   XCircle,
   Zap,
 } from 'lucide-react';
@@ -34,7 +29,6 @@ import type {
 } from '../../types/quiz';
 import {
   buildShuffledExam,
-  computeTaxonomyCounts,
   extractUniqueCategoriesAndTags,
   formatDurationMMSS,
   getMatchingQuestionsForConfig,
@@ -42,12 +36,10 @@ import {
   getRequiredCorrectCount,
   mergeExamConfigWithTrack,
   resolveSectionQuestionCount,
-  type TagMatchMode,
 } from '../../utils/examGenerator';
 import { shouldRenderScenicBackground } from '../../utils/backgroundScene';
 import { getFrostedCardStyle, getQuestionFontClasses } from '../../utils/theme';
 import { CustomBlocksRenderer } from './CustomBlocksRenderer';
-import { TaxonomyFilterPanel } from './TaxonomyFilterPanel';
 import {
   AdminEditButton,
   AdminExamQuickModal,
@@ -176,24 +168,6 @@ export function ExamFlow({
     () => Array.from(new Set([...managedTags, ...questionTags])),
     [managedTags, questionTags]
   );
-
-  const { categoryCounts, tagCounts } = useMemo(
-    () => computeTaxonomyCounts(questions, availableCategories, availableTags),
-    [questions, availableCategories, availableTags]
-  );
-
-  const [isFilterExpanded, setIsFilterExpanded] = useState<boolean>(false);
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [categoryMatchMode, setCategoryMatchMode] =
-    useState<TagMatchMode>('any');
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [tagMatchMode, setTagMatchMode] = useState<TagMatchMode>('any');
-
-  // Custom multi-tag exam options
-  const [customQuestionCount, setCustomQuestionCount] = useState<number>(20);
-  const [customDurationMinutes, setCustomDurationMinutes] =
-    useState<number>(20);
-  const [customPassPercent, setCustomPassPercent] = useState<number>(70);
 
   const [stage, setStage] = useState<ExamStage>('select');
   const [parentConfigForTrack, setParentConfigForTrack] =
@@ -477,77 +451,6 @@ export function ExamFlow({
   const frostedStyle = getFrostedCardStyle(siteContent.cardOpacity);
   const fontClasses = getQuestionFontClasses(siteContent.questionFontScale);
 
-  const activeFilterCount = selectedCategories.length + selectedTags.length;
-
-  const customFilteredPool = useMemo(() => {
-    return getMatchingQuestionsForConfig(questions, {
-      sourceType: activeFilterCount > 0 ? 'filtered' : 'all',
-      sourceCategories: selectedCategories,
-      categoryMatchMode,
-      sourceTags: selectedTags,
-      tagMatchMode,
-    });
-  }, [
-    questions,
-    activeFilterCount,
-    selectedCategories,
-    categoryMatchMode,
-    selectedTags,
-    tagMatchMode,
-  ]);
-
-  const handleToggleCategory = (cat: string) => {
-    setSelectedCategories((prev) =>
-      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
-    );
-  };
-
-  const handleToggleTag = (tag: string) => {
-    setSelectedTags((prev) =>
-      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
-    );
-  };
-
-  const handleStartCustomExamPreview = () => {
-    const now = new Date().toISOString();
-    const parts: string[] = [];
-    if (selectedCategories.length > 0) {
-      parts.push(summarizeCategoriesLabel(selectedCategories));
-    }
-    if (selectedTags.length > 0) {
-      parts.push(selectedTags.join(', '));
-    }
-
-    const customConfig: ExamConfig = {
-      id: `exam-custom-${Date.now()}`,
-      name:
-        parts.length > 0
-          ? `Thi thử tự chọn (${parts.join(' • ')})`
-          : 'Thi thử tổng hợp tự chọn',
-      description:
-        activeFilterCount > 0
-          ? `Đề thi ngẫu nhiên được tạo từ ${selectedCategories.length} ${siteContent.categoryLabel.toLowerCase()} và ${selectedTags.length} ${siteContent.tagLabel.toLowerCase()} bạn đã chọn.`
-          : 'Đề thi ngẫu nhiên từ toàn bộ ngân hàng câu hỏi theo thông số tự chọn.',
-      questionCount: Math.max(
-        1,
-        Math.min(customQuestionCount, Math.max(1, customFilteredPool.length))
-      ),
-      durationMinutes: Math.max(1, customDurationMinutes),
-      sourceType: activeFilterCount > 0 ? 'filtered' : 'all',
-      sourceCategories: selectedCategories,
-      categoryMatchMode,
-      sourceTags: selectedTags,
-      tagMatchMode,
-      passRuleType: 'percent',
-      passValue: customPassPercent,
-      isActive: true,
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    handleChooseConfig(customConfig);
-  };
-
   // ==================== STAGE 1: SELECT EXAM MODE ====================
   if (stage === 'select') {
     return (
@@ -587,217 +490,13 @@ export function ExamFlow({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {(availableCategories.length > 0 ||
-                    availableTags.length > 0) && (
-                    <button
-                      type="button"
-                      onClick={() => setIsFilterExpanded((v) => !v)}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-all sm:text-sm ${
-                        isFilterExpanded || activeFilterCount > 0
-                          ? 'border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100/80'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                      }`}
-                    >
-                      <Filter className="h-4 w-4" />
-                      <span>
-                        Chọn nhóm &amp; thẻ{' '}
-                        {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
-                      </span>
-                      {isFilterExpanded ? (
-                        <ChevronUp className="h-4 w-4" />
-                      ) : (
-                        <ChevronDown className="h-4 w-4" />
-                      )}
-                    </button>
-                  )}
-                  {canEditSite && (
-                    <AdminEditButton
-                      label="Sửa trang"
-                      onClick={() => setEditingSiteSection('select')}
-                    />
-                  )}
-                </div>
+                {canEditSite && (
+                  <AdminEditButton
+                    label="Sửa trang"
+                    onClick={() => setEditingSiteSection('select')}
+                  />
+                )}
               </div>
-
-              {/* Multi-Category & Multi-Tag Selector for Thi thử */}
-              {(isFilterExpanded || activeFilterCount > 0) && (
-                <div
-                  style={frostedStyle}
-                  className="evn-orbit-card evn-orbit-blue evn-orbit-sm rounded-2xl border shadow-sm backdrop-blur-md"
-                >
-                  <span aria-hidden="true" className="evn-orbit-ring" />
-                  {isFilterExpanded && (
-                    <div className="p-4 sm:p-5">
-                      <TaxonomyFilterPanel
-                        categories={availableCategories}
-                        tags={availableTags}
-                        totalQuestionCount={questions.length}
-                        categoryCounts={categoryCounts}
-                        tagCounts={tagCounts}
-                        selectedCategories={selectedCategories}
-                        categoryMatchMode={categoryMatchMode}
-                        selectedTags={selectedTags}
-                        tagMatchMode={tagMatchMode}
-                        siteContent={siteContent}
-                        onToggleCategory={handleToggleCategory}
-                        onClearCategories={() => setSelectedCategories([])}
-                        onChangeCategoryMatchMode={setCategoryMatchMode}
-                        onToggleTag={handleToggleTag}
-                        onClearTags={() => setSelectedTags([])}
-                        onChangeTagMatchMode={setTagMatchMode}
-                      />
-                    </div>
-                  )}
-
-                  {!isFilterExpanded && activeFilterCount > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 px-4 py-3">
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                        Đang chọn:
-                      </span>
-                      {selectedCategories.map((cat) => (
-                        <button
-                          key={cat}
-                          type="button"
-                          onClick={() => handleToggleCategory(cat)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-700"
-                        >
-                          <span>{cat}</span>
-                          <X className="h-3 w-3" />
-                        </button>
-                      ))}
-                      {selectedTags.map((tag) => (
-                        <button
-                          key={tag}
-                          type="button"
-                          onClick={() => handleToggleTag(tag)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-600"
-                        >
-                          <span>{tag}</span>
-                          <X className="h-3 w-3" />
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedCategories([]);
-                          setSelectedTags([]);
-                        }}
-                        className="ml-1 text-xs font-semibold text-rose-600 hover:text-rose-700"
-                      >
-                        Xóa tất cả
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Custom Multi-Tag Exam Builder Bar */}
-                  {activeFilterCount > 0 && (
-                    <div className="border-t border-slate-200/80 bg-blue-50/60 p-4 sm:p-5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <SlidersHorizontal className="h-4 w-4 text-blue-700" />
-                          <span className="text-sm font-bold text-slate-900">
-                            Thi thử theo {selectedCategories.length + selectedTags.length} mục/thẻ đã chọn
-                          </span>
-                        </div>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                            customFilteredPool.length > 0
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-rose-100 text-rose-700'
-                          }`}
-                        >
-                          Khớp {customFilteredPool.length} câu hỏi
-                        </span>
-                      </div>
-
-                      <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                        <div>
-                          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-                            Số câu hỏi
-                          </label>
-                          <input
-                            type="number"
-                            min={1}
-                            max={Math.max(1, customFilteredPool.length)}
-                            value={Math.min(
-                              customQuestionCount,
-                              Math.max(1, customFilteredPool.length)
-                            )}
-                            onChange={(e) =>
-                              setCustomQuestionCount(
-                                Math.max(1, Number(e.target.value) || 1)
-                              )
-                            }
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 focus:border-blue-500 focus:outline-none"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-                            Thời gian (phút)
-                          </label>
-                          <input
-                            type="number"
-                            min={1}
-                            max={180}
-                            value={customDurationMinutes}
-                            onChange={(e) =>
-                              setCustomDurationMinutes(
-                                Math.max(1, Number(e.target.value) || 1)
-                              )
-                            }
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 focus:border-blue-500 focus:outline-none"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-                            Điểm đạt (%)
-                          </label>
-                          <input
-                            type="number"
-                            min={1}
-                            max={100}
-                            value={customPassPercent}
-                            onChange={(e) =>
-                              setCustomPassPercent(
-                                Math.min(
-                                  100,
-                                  Math.max(1, Number(e.target.value) || 1)
-                                )
-                              )
-                            }
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 focus:border-blue-500 focus:outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs text-slate-600">
-                          Đề thi sẽ lấy ngẫu nhiên tối đa{' '}
-                          <strong>
-                            {Math.min(
-                              customQuestionCount,
-                              customFilteredPool.length
-                            )}
-                          </strong>{' '}
-                          câu từ các nhóm/thẻ đã chọn.
-                        </span>
-                        <button
-                          type="button"
-                          disabled={customFilteredPool.length === 0}
-                          onClick={handleStartCustomExamPreview}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300 sm:text-sm"
-                        >
-                          <span>Tạo đề thi thử theo mục đã chọn</span>
-                          <ArrowRight className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
 
               <CustomBlocksRenderer
                 blocks={siteContent.customBlocks}
