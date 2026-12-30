@@ -268,5 +268,11 @@ export interface SiteContentConfig {
   pwaIosGuide: PwaPlatformGuide;
   pwaAndroidGuide: PwaPlatformGuide;
   pwaDesktopGuide: PwaPlatformGuide;
+  teamScopePromptTitle: string;
+  teamScopePromptSubtitle: string;
+  teamHotlineLabel: string;
+  teamHotlineDescription: string;
+  teamXlQlvhLabel: string;
+  teamXlQlvhDescription: string;
   footerText: string;
 }

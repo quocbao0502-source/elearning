@@ -191,6 +191,13 @@ export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
     step3: 'Nhấn "Cài đặt" (Install) trên hộp thoại thông báo.',
     tip: 'Icon EVN E-Learning sẽ xuất hiện trên màn hình Desktop và Start Menu để bạn mở làm việc bất kỳ lúc nào!',
   },
+  teamScopePromptTitle: 'Chọn đội công tác để hiển thị câu hỏi',
+  teamScopePromptSubtitle:
+    'Vui lòng chọn Đội Hotline hoặc Đội XLĐ/ Đội QLVH bên dưới để hệ thống tải đúng bộ câu hỏi tương ứng.',
+  teamHotlineLabel: 'Đội Hotline',
+  teamHotlineDescription: 'Bao gồm cả 3 file trong ngân hàng',
+  teamXlQlvhLabel: 'Đội XLĐ/ Đội QLVH',
+  teamXlQlvhDescription: 'Không bao gồm câu hỏi Hotline',
   footerText:
     'EVN E-Learning MVP • Ứng dụng ôn tập & thi thử trắc nghiệm nội bộ - NQB',
 };

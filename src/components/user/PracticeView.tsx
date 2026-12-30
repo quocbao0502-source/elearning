@@ -237,7 +237,7 @@ export function PracticeView({
   onBackHome,
 }: PracticeViewProps) {
   const [editingContentSection, setEditingContentSection] = useState<
-    'header' | 'taxonomy' | 'bottomNote' | null
+    'header' | 'teamScope' | 'taxonomy' | 'bottomNote' | null
   >(null);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
   const canEditSite = isAdminAuthenticated && Boolean(onSaveSiteContent);
@@ -494,49 +494,40 @@ export function PracticeView({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleSelectTeamScope('hotline')}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold shadow-2xs transition-all sm:text-sm ${
-                      selectedTeamScope === 'hotline'
-                        ? 'border-sky-600 bg-sky-500 text-white shadow-sm shadow-sky-500/30 hover:bg-sky-600'
-                        : 'border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100'
-                    }`}
-                  >
-                    <Zap className="h-4 w-4" />
-                    <span>Đội Hotline</span>
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                  {selectedTeamScope !== null && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedTeamScope(null);
+                        setIsFilterExpanded(false);
+                        setSearchQuery('');
+                        setSelectedCategories([]);
+                        setSelectedTags([]);
+                        setCurrentIndex(0);
+                        setManualNavPage(null);
+                      }}
+                      title="Nhấn để quay lại chọn lại đội"
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold shadow-2xs transition-colors sm:text-sm ${
                         selectedTeamScope === 'hotline'
-                          ? 'bg-white/25 text-white'
-                          : 'bg-sky-200/80 text-sky-900'
+                          ? 'border-sky-600 bg-sky-500 text-white hover:bg-sky-600'
+                          : 'border-indigo-700 bg-indigo-600 text-white hover:bg-indigo-700'
                       }`}
                     >
-                      {questions.length} câu
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleSelectTeamScope('xl_qlvh')}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold shadow-2xs transition-all sm:text-sm ${
-                      selectedTeamScope === 'xl_qlvh'
-                        ? 'border-indigo-700 bg-indigo-600 text-white shadow-sm shadow-indigo-600/30 hover:bg-indigo-700'
-                        : 'border-slate-300 bg-white/95 text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Users className="h-4 w-4" />
-                    <span>Đội XLĐ/ Đội QLVH</span>
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
-                        selectedTeamScope === 'xl_qlvh'
-                          ? 'bg-white/25 text-white'
-                          : 'bg-slate-200 text-slate-700'
-                      }`}
-                    >
-                      {nonHotlineQuestions.length} câu
-                    </span>
-                  </button>
+                      {selectedTeamScope === 'hotline' ? (
+                        <Zap className="h-4 w-4" />
+                      ) : (
+                        <Users className="h-4 w-4" />
+                      )}
+                      <span>
+                        {selectedTeamScope === 'hotline'
+                          ? siteContent.teamHotlineLabel || 'Đội Hotline'
+                          : siteContent.teamXlQlvhLabel || 'Đội XLĐ/ Đội QLVH'}
+                      </span>
+                      <span className="rounded-md bg-white/20 px-1.5 py-0.5 text-[10px] font-extrabold">
+                        Đổi đội
+                      </span>
+                    </button>
+                  )}
 
                   {!isStudyMode && (
                     <button
@@ -578,7 +569,7 @@ export function PracticeView({
                         onChange={(e) => handleSearchChange(e.target.value)}
                         placeholder={
                           selectedTeamScope === null
-                            ? 'Vui lòng chọn Đội Hotline hoặc Đội XLĐ/ Đội QLVH trước...'
+                            ? `Vui lòng chọn ${siteContent.teamHotlineLabel || 'Đội Hotline'} hoặc ${siteContent.teamXlQlvhLabel || 'Đội XLĐ/ Đội QLVH'} bên dưới...`
                             : siteContent.practiceSearchPlaceholder ||
                               'Tìm nhanh câu hỏi, đáp án...'
                         }
@@ -749,17 +740,27 @@ export function PracticeView({
           className="evn-orbit-card evn-orbit-blue relative mt-6 rounded-3xl border bg-white/95 p-6 text-center shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md sm:p-10"
         >
           <span aria-hidden="true" className="evn-orbit-ring" />
+          {canEditSite && (
+            <div className="mb-3 flex justify-end sm:absolute sm:right-5 sm:top-5 sm:mb-0">
+              <AdminEditButton
+                label="Sửa nội dung"
+                title="Sửa tiêu đề, mô tả và tên các đội hiển thị cho Người học"
+                onClick={() => setEditingContentSection('teamScope')}
+              />
+            </div>
+          )}
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
             <Users className="h-6 w-6" />
           </div>
           <h2 className="mt-4 text-lg font-extrabold text-slate-900 sm:text-xl">
-            Chọn đội công tác để hiển thị câu hỏi
+            {siteContent.teamScopePromptTitle ||
+              'Chọn đội công tác để hiển thị câu hỏi'}
           </h2>
-          <p className="mx-auto mt-1.5 max-w-xl text-xs leading-relaxed text-slate-600 sm:text-sm">
-            Vui lòng chọn <strong>Đội Hotline</strong> hoặc{' '}
-            <strong>Đội XLĐ/ Đội QLVH</strong> bên dưới để hệ thống tải đúng bộ
-            câu hỏi tương ứng.
-          </p>
+          {siteContent.teamScopePromptSubtitle && (
+            <p className="mx-auto mt-1.5 max-w-xl whitespace-pre-line text-xs leading-relaxed text-slate-600 sm:text-sm">
+              {siteContent.teamScopePromptSubtitle}
+            </p>
+          )}
 
           <div className="mt-6 grid gap-3.5 sm:mx-auto sm:max-w-2xl sm:grid-cols-2">
             <button
@@ -769,10 +770,12 @@ export function PracticeView({
             >
               <div className="flex items-center gap-2 text-base font-extrabold">
                 <Zap className="h-5 w-5" />
-                <span>Đội Hotline</span>
+                <span>{siteContent.teamHotlineLabel || 'Đội Hotline'}</span>
               </div>
               <span className="text-xs font-medium text-sky-100">
-                Bao gồm cả 3 file trong ngân hàng ({questions.length} câu hỏi)
+                {siteContent.teamHotlineDescription ||
+                  'Bao gồm cả 3 file trong ngân hàng'}{' '}
+                ({questions.length} câu hỏi)
               </span>
             </button>
 
@@ -783,10 +786,12 @@ export function PracticeView({
             >
               <div className="flex items-center gap-2 text-base font-extrabold text-slate-900">
                 <Users className="h-5 w-5 text-indigo-600" />
-                <span>Đội XLĐ/ Đội QLVH</span>
+                <span>{siteContent.teamXlQlvhLabel || 'Đội XLĐ/ Đội QLVH'}</span>
               </div>
               <span className="text-xs font-medium text-slate-500">
-                Không bao gồm câu hỏi Hotline ({nonHotlineQuestions.length} câu hỏi)
+                {siteContent.teamXlQlvhDescription ||
+                  'Không bao gồm câu hỏi Hotline'}{' '}
+                ({nonHotlineQuestions.length} câu hỏi)
               </span>
             </button>
           </div>
@@ -1483,6 +1488,43 @@ export function PracticeView({
                   : 'Chỉnh sửa tiêu đề & hướng dẫn trang Ôn tập',
                 fields: headerFields,
               }
+            : editingContentSection === 'teamScope'
+              ? {
+                  title: 'Chỉnh sửa nội dung chọn đội (Giao diện Người học)',
+                  fields: [
+                    {
+                      key: 'teamScopePromptTitle',
+                      label: 'Tiêu đề khung chọn đội',
+                      type: 'text',
+                    },
+                    {
+                      key: 'teamScopePromptSubtitle',
+                      label: 'Mô tả hướng dẫn chọn đội',
+                      type: 'textarea',
+                      rows: 2,
+                    },
+                    {
+                      key: 'teamHotlineLabel',
+                      label: 'Tên nút lựa chọn 1 (mặc định: Đội Hotline)',
+                      type: 'text',
+                    },
+                    {
+                      key: 'teamHotlineDescription',
+                      label: 'Mô tả dưới nút lựa chọn 1',
+                      type: 'text',
+                    },
+                    {
+                      key: 'teamXlQlvhLabel',
+                      label: 'Tên nút lựa chọn 2 (mặc định: Đội XLĐ/ Đội QLVH)',
+                      type: 'text',
+                    },
+                    {
+                      key: 'teamXlQlvhDescription',
+                      label: 'Mô tả dưới nút lựa chọn 2',
+                      type: 'text',
+                    },
+                  ] satisfies SiteContentFieldSpec[],
+                }
             : editingContentSection === 'taxonomy'
               ? {
                   title: 'Chỉnh sửa nhãn Bộ lọc Đề mục & Thẻ',
