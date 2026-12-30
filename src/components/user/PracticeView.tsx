@@ -824,12 +824,6 @@ export function PracticeView({
                               query={searchQuery}
                             />
                           </span>
-                          {isCorrectOption && (
-                            <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-[#7A4B22] px-2.5 py-0.5 text-xs font-bold text-white">
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                              Đáp án đúng
-                            </span>
-                          )}
                         </div>
                       );
                     }
