@@ -644,109 +644,61 @@ export function UserHome({
               </div>
             )}
 
-            {/* 2 Utility Cards below home notice: 1. Update Latest Version  2. PWA Home Screen Guide */}
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              {/* 1. Cập nhật phiên bản mới nhất */}
-              <div
-                style={frostedStyle}
-                className="evn-orbit-card evn-orbit-blue evn-orbit-sm relative flex flex-col justify-between gap-3 rounded-2xl border p-4 shadow-xs backdrop-blur-md"
-              >
-                <span aria-hidden="true" className="evn-orbit-ring" />
-                <div className="relative flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-start gap-2.5">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
-                      <RefreshCw
-                        className={`h-4 w-4 ${isUpdating ? 'animate-spin' : ''}`}
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-extrabold text-slate-900">
-                        {siteContent.updateSectionTitle}
-                      </h3>
-                      <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                        {siteContent.updateSectionDescription}
-                      </p>
-                    </div>
-                  </div>
-                  {canEdit && (
-                    <AdminEditButton
-                      label="Sửa"
-                      onClick={() => setEditingSection('updateCard')}
-                    />
-                  )}
-                </div>
-
-                {updateNotice && (
-                  <div
-                    className={`relative rounded-xl border px-3 py-2 text-xs font-semibold ${
-                      updateNotice.status === 'error'
-                        ? 'border-rose-200 bg-rose-50 text-rose-700'
-                        : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    }`}
-                  >
-                    {updateNotice.message}
-                  </div>
+            {/* 2 Compact Action Buttons below home notice */}
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isUpdating}
+                  onClick={() => void handleRunUpdate()}
+                  title={siteContent.updateSectionDescription}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-blue-800 disabled:opacity-60"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${isUpdating ? 'animate-spin' : ''}`}
+                  />
+                  <span>
+                    {isUpdating
+                      ? 'Đang cập nhật...'
+                      : siteContent.updateButtonText}
+                  </span>
+                </button>
+                {canEdit && (
+                  <AdminEditButton
+                    label="Sửa"
+                    onClick={() => setEditingSection('updateCard')}
+                  />
                 )}
 
-                <div className="relative flex items-center justify-end">
-                  <button
-                    type="button"
-                    disabled={isUpdating}
-                    onClick={() => void handleRunUpdate()}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-blue-800 disabled:opacity-60 sm:w-auto"
-                  >
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 ${isUpdating ? 'animate-spin' : ''}`}
-                    />
-                    <span>
-                      {isUpdating
-                        ? 'Đang cập nhật...'
-                        : siteContent.updateButtonText}
-                    </span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPwaGuide(true)}
+                  title={siteContent.pwaSectionDescription}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-all hover:brightness-105"
+                >
+                  <Smartphone className="h-3.5 w-3.5" />
+                  <span>{siteContent.pwaButtonText}</span>
+                </button>
+                {canEdit && (
+                  <AdminEditButton
+                    label="Sửa"
+                    variant="amber"
+                    onClick={() => setEditingSection('pwaCard')}
+                  />
+                )}
               </div>
 
-              {/* 2. Hướng dẫn xuất ra màn hình thiết bị */}
-              <div
-                style={frostedStyle}
-                className="evn-orbit-card evn-orbit-amber evn-orbit-sm relative flex flex-col justify-between gap-3 rounded-2xl border p-4 shadow-xs backdrop-blur-md"
-              >
-                <span aria-hidden="true" className="evn-orbit-ring" />
-                <div className="relative flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-start gap-2.5">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-                      <Smartphone className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-extrabold text-slate-900">
-                        {siteContent.pwaSectionTitle}
-                      </h3>
-                      <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                        {siteContent.pwaSectionDescription}
-                      </p>
-                    </div>
-                  </div>
-                  {canEdit && (
-                    <AdminEditButton
-                      label="Sửa"
-                      variant="amber"
-                      onClick={() => setEditingSection('pwaCard')}
-                    />
-                  )}
+              {updateNotice && (
+                <div
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                    updateNotice.status === 'error'
+                      ? 'border-rose-200 bg-rose-50 text-rose-700'
+                      : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  }`}
+                >
+                  {updateNotice.message}
                 </div>
-
-                <div className="relative flex items-center justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setShowPwaGuide(true)}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition-all hover:brightness-105 sm:w-auto"
-                  >
-                    <Smartphone className="h-3.5 w-3.5" />
-                    <span>{siteContent.pwaButtonText}</span>
-                  </button>
-                </div>
-              </div>
+              )}
             </div>
           </div>
 
