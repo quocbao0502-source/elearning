@@ -195,7 +195,7 @@ export function AdminDashboard({
 
       <div className="relative z-10 mx-auto max-w-6xl px-4 pt-6 pb-20 sm:px-6 sm:pt-8 sm:pb-24">
         {/* Admin Header Banner */}
-        <div className="evn-orbit-card evn-orbit-spectrum relative flex flex-wrap items-center justify-between gap-4 rounded-3xl border bg-gradient-to-r from-slate-900 via-[#0F254A] to-slate-900 px-6 py-5 text-white shadow-lg">
+        <div className="evn-orbit-card evn-orbit-spectrum relative flex flex-wrap items-center justify-between gap-4 rounded-3xl border bg-gradient-to-r from-slate-900 via-[#0F254A] to-slate-900 px-4 py-4 text-white shadow-lg sm:px-6 sm:py-5">
           <span aria-hidden="true" className="evn-orbit-ring" />
           <div className="flex items-center gap-3.5">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-amber-300 ring-1 ring-white/15">
@@ -394,31 +394,31 @@ export function AdminDashboard({
         )}
 
         {/* Tabs */}
-        <div className="evn-orbit-card evn-orbit-blue evn-orbit-sm mt-5 flex flex-wrap gap-1 rounded-2xl border bg-white/88 px-3 pt-1.5 shadow-xs backdrop-blur-md">
+        <div className="evn-orbit-card evn-orbit-blue evn-orbit-sm mt-5 flex gap-1 overflow-x-auto rounded-2xl border bg-white/88 px-2 pt-1.5 shadow-xs backdrop-blur-md sm:flex-wrap sm:px-3">
         <span aria-hidden="true" className="evn-orbit-ring" />
         <button
           type="button"
           onClick={() => setActiveTab('questions')}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition-colors ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-xs font-bold transition-colors sm:px-4 sm:py-3 sm:text-sm ${
             activeTab === 'questions'
               ? 'border-blue-700 text-blue-700'
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
-          <Database className="h-4 w-4" />
+          <Database className="h-4 w-4 shrink-0" />
           <span>{siteContent.adminTabQuestions}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('files')}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition-colors ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-xs font-bold transition-colors sm:px-4 sm:py-3 sm:text-sm ${
             activeTab === 'files'
               ? 'border-blue-700 text-blue-700'
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
-          <FileSpreadsheet className="h-4 w-4" />
+          <FileSpreadsheet className="h-4 w-4 shrink-0" />
           <span>
             {siteContent.adminTabFiles} ({uploadedFiles.length})
           </span>
@@ -427,13 +427,13 @@ export function AdminDashboard({
         <button
           type="button"
           onClick={() => setActiveTab('categories')}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition-colors ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-xs font-bold transition-colors sm:px-4 sm:py-3 sm:text-sm ${
             activeTab === 'categories'
               ? 'border-blue-700 text-blue-700'
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
-          <FolderKanban className="h-4 w-4" />
+          <FolderKanban className="h-4 w-4 shrink-0" />
           <span>
             {siteContent.adminTabCategories} ({categories.length}/{tags.length})
           </span>
@@ -442,33 +442,33 @@ export function AdminDashboard({
         <button
           type="button"
           onClick={() => setActiveTab('exams')}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition-colors ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-xs font-bold transition-colors sm:px-4 sm:py-3 sm:text-sm ${
             activeTab === 'exams'
               ? 'border-blue-700 text-blue-700'
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
-          <Settings2 className="h-4 w-4" />
+          <Settings2 className="h-4 w-4 shrink-0" />
           <span>{siteContent.adminTabExams}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('blueprint')}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition-colors ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-xs font-bold transition-colors sm:px-4 sm:py-3 sm:text-sm ${
             activeTab === 'blueprint'
               ? 'border-blue-700 text-blue-700'
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
-          <SlidersHorizontal className="h-4 w-4" />
+          <SlidersHorizontal className="h-4 w-4 shrink-0" />
           <span>{siteContent.adminTabBlueprint}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('content')}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition-colors ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-xs font-bold transition-colors sm:px-4 sm:py-3 sm:text-sm ${
             activeTab === 'content'
               ? 'border-blue-700 text-blue-700'
               : 'border-transparent text-slate-500 hover:text-slate-800'

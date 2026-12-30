@@ -31,14 +31,14 @@ export function Navbar({
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/85 bg-white/85 shadow-[0_4px_20px_-8px_rgba(15,23,42,0.08)] backdrop-blur-md">
       <div className={`h-0.5 w-full bg-gradient-to-r ${palette.topStripeGradient}`} />
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
         <button
           type="button"
           onClick={
             siteContent.showCoverPage ? onNavigateCover : onNavigateUserHome
           }
           disabled={isExamRunning}
-          className="flex items-center gap-3 text-left transition-opacity disabled:cursor-not-allowed disabled:opacity-75"
+          className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition-opacity disabled:cursor-not-allowed disabled:opacity-75 sm:gap-3"
           title={
             isExamRunning
               ? 'Vui lòng hoàn thành hoặc nộp bài thi trước khi rời trang'
@@ -51,41 +51,41 @@ export function Navbar({
             <img
               src={siteContent.brandLogoUrl}
               alt={siteContent.brandName}
-              className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 bg-white object-cover shadow-xs"
+              className="h-9 w-9 shrink-0 rounded-xl border border-slate-200 bg-white object-cover shadow-xs sm:h-10 sm:w-10"
             />
           ) : (
             <img
               src="/icons/app-logo.png"
               alt={siteContent.brandName}
-              className="h-10 w-10 shrink-0 rounded-full object-cover shadow-sm"
+              className="h-9 w-9 shrink-0 rounded-full object-cover shadow-sm sm:h-10 sm:w-10"
             />
           )}
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+              <span className="truncate text-sm font-bold tracking-tight text-slate-900 sm:text-lg">
                 {siteContent.brandName}
               </span>
               {siteContent.brandBadge && (
-                <span className="hidden rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 sm:inline-block">
+                <span className="hidden shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 sm:inline-block">
                   {siteContent.brandBadge}
                 </span>
               )}
             </div>
             {siteContent.brandSubtitle && (
-              <p className="text-xs text-slate-500">
+              <p className="hidden truncate text-xs text-slate-500 md:block">
                 {siteContent.brandSubtitle}
               </p>
             )}
           </div>
         </button>
 
-        <nav className="flex items-center gap-2">
+        <nav className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {siteContent.showCoverPage && (
             <button
               type="button"
               disabled={isExamRunning}
               onClick={onNavigateCover}
-              className="hidden items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 sm:inline-flex"
+              className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 sm:inline-flex"
               title="Về trang bìa chọn Người học / Quản trị"
             >
               <Home className="h-4 w-4" />
@@ -97,16 +97,16 @@ export function Navbar({
             type="button"
             disabled={isExamRunning}
             onClick={onNavigateUserHome}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 sm:py-2 sm:text-sm ${
               section === 'user'
                 ? `bg-gradient-to-r text-white shadow-sm ${palette.activeNavGradient}`
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
-            <BookOpenCheck className="h-4 w-4" />
+            <BookOpenCheck className="h-4 w-4 shrink-0" />
             <span>{siteContent.navUserLabel}</span>
             {section === 'user' && userMode !== 'home' && (
-              <span className="hidden rounded-md bg-white/20 px-1.5 py-0.5 text-[11px] font-semibold text-white sm:inline">
+              <span className="hidden rounded-md bg-white/20 px-1.5 py-0.5 text-[11px] font-semibold text-white md:inline">
                 {userMode === 'study'
                   ? siteContent.studyTitle
                   : userMode === 'practice'
@@ -120,13 +120,13 @@ export function Navbar({
             type="button"
             disabled={isExamRunning}
             onClick={onNavigateAdmin}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 sm:py-2 sm:text-sm ${
               section === 'admin'
                 ? 'bg-slate-900 text-white shadow-sm'
                 : 'border border-slate-200 bg-white/90 text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
-            <ShieldCheck className="h-4 w-4" />
+            <ShieldCheck className="h-4 w-4 shrink-0" />
             <span>{siteContent.navAdminLabel}</span>
             {isAdminAuthenticated && section !== 'admin' && (
               <span className="h-2 w-2 rounded-full bg-emerald-500" title="Đã đăng nhập" />

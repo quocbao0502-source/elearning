@@ -406,21 +406,21 @@ export function ExamFlow({
         )}
 
         <div className="relative z-10 mx-auto max-w-7xl px-4 pt-5 pb-20 sm:px-6 lg:pt-7 lg:pb-24">
-          <div className="grid items-start gap-6 md:grid-cols-12">
+          <div className="grid items-start gap-6 lg:grid-cols-12">
             {/* Left-anchored stack so the right-side "HỌC TẬP & ĐÀO TẠO" team illustration stays clear */}
-            <div className="space-y-4 md:col-span-8 lg:col-span-7">
+            <div className="space-y-4 lg:col-span-7">
               <div className="evn-orbit-card evn-orbit-spectrum evn-orbit-sm flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white/88 px-4 py-3.5 shadow-[0_10px_30px_-14px_rgba(15,23,42,0.14)] backdrop-blur-md sm:px-5">
                 <span aria-hidden="true" className="evn-orbit-ring" />
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:gap-3">
                   <button
                     type="button"
                     onClick={onBackHome}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     <span>Trang chủ</span>
                   </button>
-                  <div>
+                  <div className="min-w-0">
                     <h1 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
                       {siteContent.examSelectTitle}
                     </h1>
@@ -777,7 +777,7 @@ export function ExamFlow({
             </div>
 
             {/* Right scenic column kept clear for the "HỌC TẬP & ĐÀO TẠO" illustration */}
-            <div className="hidden md:block md:col-span-4 lg:col-span-5" />
+            <div className="hidden lg:block lg:col-span-5" />
           </div>
         </div>
       </div>
@@ -918,7 +918,7 @@ export function ExamFlow({
                                 key={sec.id}
                                 className="flex items-center justify-between gap-2 text-slate-700"
                               >
-                                <span className="truncate font-semibold">
+                                <span className="font-semibold leading-snug">
                                   {sec.title}
                                 </span>
                                 <span
@@ -1292,14 +1292,14 @@ export function ExamFlow({
         )}
 
         <div className="relative z-10 mx-auto max-w-6xl px-4 pt-5 pb-24 sm:px-6 sm:pt-7 sm:pb-28">
-          {/* Sticky Exam Status Header */}
+          {/* Exam Status Header (non-sticky so question controls never get occluded while scrolling) */}
           <div
-            className={`evn-orbit-card ${theme.orbitClass} evn-orbit-sm sticky top-18 z-20 rounded-2xl border bg-white/92 shadow-[0_12px_34px_-14px_rgba(15,23,42,0.16)] backdrop-blur-md`}
+            className={`evn-orbit-card ${theme.orbitClass} evn-orbit-sm relative z-10 rounded-2xl border bg-white/92 shadow-[0_12px_34px_-14px_rgba(15,23,42,0.16)] backdrop-blur-md`}
           >
             <span aria-hidden="true" className="evn-orbit-ring" />
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-              <div>
-                <div className="flex items-center gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-base font-extrabold text-slate-900 sm:text-lg">
                     {selectedConfig.name}
                   </h1>
@@ -1317,9 +1317,9 @@ export function ExamFlow({
                 </p>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5 sm:gap-3">
                 <div
-                  className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 font-mono text-base font-extrabold sm:text-lg ${
+                  className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 font-mono text-sm font-extrabold sm:px-3.5 sm:py-2 sm:text-lg ${
                     isCriticalTime
                       ? 'animate-pulse border-rose-300 bg-rose-50 text-rose-700'
                       : isLowTime
@@ -1334,7 +1334,7 @@ export function ExamFlow({
                 <button
                   type="button"
                   onClick={() => setShowSubmitConfirm(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-emerald-700"
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 sm:px-4 sm:py-2.5 sm:text-sm"
                 >
                   <Send className="h-4 w-4" />
                   <span>Nộp bài</span>
@@ -1505,8 +1505,30 @@ export function ExamFlow({
 
             {/* Exam Navigator Sidebar */}
             <div className="lg:col-span-4">
-              <div className="evn-orbit-card evn-orbit-spectrum sticky top-42 rounded-3xl border bg-white/92 p-5 shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md">
+              <div className="evn-orbit-card evn-orbit-spectrum rounded-3xl border bg-white/92 p-5 shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md lg:sticky lg:top-20">
               <span aria-hidden="true" className="evn-orbit-ring" />
+              <div className="mb-4 hidden items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/90 px-3.5 py-2.5 lg:flex">
+                <div
+                  className={`flex items-center gap-1.5 font-mono text-base font-extrabold ${
+                    isCriticalTime
+                      ? 'animate-pulse text-rose-700'
+                      : isLowTime
+                        ? 'text-amber-700'
+                        : 'text-slate-900'
+                  }`}
+                >
+                  <Clock className="h-4 w-4" />
+                  <span>{formatDurationMMSS(secondsLeft)}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSubmitConfirm(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  <span>Nộp bài</span>
+                </button>
+              </div>
               <h3 className="text-sm font-bold uppercase tracking-wide text-slate-800">
                 Bảng điều hướng câu hỏi
               </h3>

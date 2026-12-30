@@ -54,34 +54,34 @@ export function CoverPortal({
 
       {/* Top Brand Header Bar */}
       <header className="relative z-10 border-b border-white/10 bg-[#07152D]/70 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6 sm:py-3.5">
+          <div className="flex min-w-0 items-center gap-3">
             {siteContent.brandLogoUrl ? (
               <img
                 src={siteContent.brandLogoUrl}
                 alt={siteContent.brandName}
-                className="h-10 w-10 shrink-0 rounded-xl border border-amber-300/40 bg-white object-cover shadow-md"
+                className="h-9 w-9 shrink-0 rounded-xl border border-amber-300/40 bg-white object-cover shadow-md sm:h-10 sm:w-10"
               />
             ) : (
               <img
                 src="/icons/app-logo.png"
                 alt={siteContent.brandName}
-                className="h-10 w-10 shrink-0 rounded-full object-cover shadow-md shadow-amber-500/20 ring-1 ring-amber-300/45"
+                className="h-9 w-9 shrink-0 rounded-full object-cover shadow-md shadow-amber-500/20 ring-1 ring-amber-300/45 sm:h-10 sm:w-10"
               />
             )}
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-base font-extrabold tracking-tight text-white sm:text-lg">
+                <span className="truncate text-base font-extrabold tracking-tight text-white sm:text-lg">
                   {siteContent.brandName}
                 </span>
                 {siteContent.brandBadge && (
-                  <span className="rounded-full border border-amber-400/40 bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-amber-200">
+                  <span className="shrink-0 rounded-full border border-amber-400/40 bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold tracking-wide text-amber-200 sm:px-2.5 sm:text-[11px]">
                     {siteContent.brandBadge}
                   </span>
                 )}
               </div>
               {siteContent.brandSubtitle && (
-                <p className="text-xs text-slate-300/90">
+                <p className="truncate text-[11px] text-slate-300/90 sm:text-xs">
                   {siteContent.brandSubtitle}
                 </p>
               )}
@@ -89,17 +89,17 @@ export function CoverPortal({
           </div>
 
           {siteContent.coverHeaderCredit && (
-            <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-white/8 px-3.5 py-1.5 text-xs font-semibold text-amber-100 shadow-2xs backdrop-blur-xs">
+            <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-amber-300/35 bg-white/8 px-3 py-1 text-[11px] font-semibold text-amber-100 shadow-2xs backdrop-blur-xs sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-xs">
               <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-              <span>{siteContent.coverHeaderCredit}</span>
+              <span className="truncate">{siteContent.coverHeaderCredit}</span>
             </div>
           )}
         </div>
       </header>
 
       {/* Main Cover Content */}
-      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 items-center px-4 py-8 sm:px-6 lg:py-12">
-        <div className="grid w-full items-center gap-10 lg:grid-cols-12 lg:gap-12">
+      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 items-center px-4 py-5 sm:px-6 sm:py-7 lg:py-10">
+        <div className="grid w-full items-center gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-10">
           {/* Left Column: Animated EVN Emblem Showcase */}
           <div className="flex flex-col items-center justify-center lg:col-span-5">
             <AnimatedEvnEmblem
@@ -119,31 +119,31 @@ export function CoverPortal({
               </div>
             )}
 
-            <h1 className="mt-5 text-3xl font-extrabold tracking-tight leading-[1.15] sm:text-5xl">
+            <h1 className="mt-3.5 text-2xl font-extrabold tracking-tight leading-[1.15] sm:mt-4 sm:text-4xl lg:text-5xl">
               {renderSplitCoverTitle(
                 siteContent.coverTitle || siteContent.brandName
               )}
             </h1>
 
             {siteContent.coverSubtitle && (
-              <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:mt-4 sm:text-base lg:text-lg">
                 {siteContent.coverSubtitle}
               </p>
             )}
 
             {/* Role Choice Prompt Label */}
-            <div className="mt-8 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-300/90">
+            <div className="mt-5 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-300/90 sm:mt-7">
               <span className="h-px w-6 bg-amber-400/60" />
               <span>{siteContent.coverPromptText}</span>
             </div>
 
             {/* Dual Role Selection Cards */}
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="mt-3.5 grid gap-3.5 sm:mt-4 sm:grid-cols-2 sm:gap-4">
               {/* Option 1: Người học */}
               <button
                 type="button"
                 onClick={onEnterLearner}
-                className="evn-orbit-card evn-orbit-blue group relative flex flex-col justify-between rounded-2xl border bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-6 text-left shadow-xl shadow-blue-950/50 transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl hover:shadow-blue-900/60 focus:outline-none focus:ring-4 focus:ring-blue-400/40"
+                className="evn-orbit-card evn-orbit-blue group relative flex flex-col justify-between rounded-2xl border bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-4 text-left shadow-xl shadow-blue-950/50 transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl hover:shadow-blue-900/60 focus:outline-none focus:ring-4 focus:ring-blue-400/40 sm:p-6"
               >
                 <span aria-hidden="true" className="evn-orbit-ring" />
                 <div
@@ -185,7 +185,7 @@ export function CoverPortal({
               <button
                 type="button"
                 onClick={onEnterAdmin}
-                className="evn-orbit-card evn-orbit-amber group relative flex flex-col justify-between rounded-2xl border bg-[#0B1E3D]/90 p-6 text-left shadow-xl shadow-black/35 backdrop-blur-md transition-all duration-200 hover:-translate-y-1 hover:bg-[#0F274E] hover:shadow-2xl focus:outline-none focus:ring-4 focus:ring-amber-400/30"
+                className="evn-orbit-card evn-orbit-amber group relative flex flex-col justify-between rounded-2xl border bg-[#0B1E3D]/90 p-4 text-left shadow-xl shadow-black/35 backdrop-blur-md transition-all duration-200 hover:-translate-y-1 hover:bg-[#0F274E] hover:shadow-2xl focus:outline-none focus:ring-4 focus:ring-amber-400/30 sm:p-6"
               >
                 <span aria-hidden="true" className="evn-orbit-ring" />
                 <div

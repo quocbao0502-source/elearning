@@ -14,8 +14,8 @@ export function AnimatedEvnEmblem({
   const isLarge = size === 'lg';
 
   const circleSizeClass = isLarge
-    ? 'h-72 w-72 sm:h-88 sm:w-88 lg:h-[23rem] lg:w-[23rem]'
-    : 'h-28 w-28 sm:h-32 sm:w-32';
+    ? 'h-44 w-44 sm:h-56 sm:w-56 md:h-64 md:w-64 lg:h-[21rem] lg:w-[21rem]'
+    : 'h-24 w-24 sm:h-28 sm:w-28 md:h-32 md:w-32';
 
   const outerOrbitInset = isLarge ? '-inset-5' : '-inset-3';
   const innerOrbitInset = isLarge ? '-inset-2.5' : '-inset-1.5';

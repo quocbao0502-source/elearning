@@ -63,8 +63,8 @@ export function UserHome({
         />
 
         {/* Balanced left-anchored layout so bottom-right "HỌC TẬP - ĐÀO TẠO" illustration stays unobstructed */}
-        <div className="grid items-start gap-6 md:grid-cols-12">
-          <div className="space-y-5 md:col-span-9 lg:col-span-9 xl:col-span-8">
+        <div className="grid items-start gap-6 lg:grid-cols-12">
+          <div className="space-y-5 lg:col-span-9 xl:col-span-8">
             {/* Compact Scenic EVN Navy Hero Banner */}
             {hasHeroText && (
               <section className="evn-orbit-card evn-orbit-spectrum relative rounded-3xl border bg-gradient-to-br from-[#071836] via-[#0F2C5C] to-[#174082] p-5 text-white shadow-[0_20px_50px_-15px_rgba(15,43,91,0.42)] sm:p-6">
@@ -143,12 +143,13 @@ export function UserHome({
             )}
 
             {/* 3 Frosted Mode Cards: Học, Ôn tập, Thi thử */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-3">
               {/* Card 0: Học (Xem đáp án trực tiếp) */}
               <div
                 onClick={onStartStudy}
                 role="button"
                 tabIndex={0}
+                aria-label={siteContent.studyTitle}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
@@ -156,7 +157,7 @@ export function UserHome({
                   }
                 }}
                 style={frostedStyle}
-                className="evn-orbit-card evn-orbit-orbs evn-orbit-emerald group relative flex flex-col justify-between rounded-3xl border p-5 shadow-[0_14px_36px_-14px_rgba(5,150,105,0.24)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_22px_48px_-14px_rgba(16,185,129,0.34)] focus:outline-none focus:ring-4 focus:ring-emerald-100"
+                className="evn-orbit-card evn-orbit-emerald group relative flex cursor-pointer flex-col justify-between rounded-3xl border p-5 shadow-[0_14px_36px_-14px_rgba(5,150,105,0.24)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_22px_48px_-14px_rgba(16,185,129,0.34)] focus:outline-none focus:ring-4 focus:ring-emerald-100 sm:p-6"
               >
                 <span aria-hidden="true" className="evn-orbit-ring" />
                 <div
@@ -213,7 +214,7 @@ export function UserHome({
                   <span className="text-xs font-semibold text-slate-500">
                     {totalQuestions} câu sẵn sàng
                   </span>
-                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 transition-all group-hover:shadow-md group-hover:brightness-105">
+                  <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 transition-all group-hover:shadow-md group-hover:brightness-105">
                     {siteContent.studyButtonText}
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </span>
@@ -225,6 +226,7 @@ export function UserHome({
                 onClick={onStartPractice}
                 role="button"
                 tabIndex={0}
+                aria-label={siteContent.practiceTitle}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
@@ -232,7 +234,7 @@ export function UserHome({
                   }
                 }}
                 style={frostedStyle}
-                className="evn-orbit-card evn-orbit-orbs evn-orbit-blue group relative flex flex-col justify-between rounded-3xl border p-5 shadow-[0_14px_36px_-14px_rgba(30,64,175,0.24)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_22px_48px_-14px_rgba(37,99,235,0.34)] focus:outline-none focus:ring-4 focus:ring-blue-100 sm:p-6"
+                className="evn-orbit-card evn-orbit-blue group relative flex cursor-pointer flex-col justify-between rounded-3xl border p-5 shadow-[0_14px_36px_-14px_rgba(30,64,175,0.24)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_22px_48px_-14px_rgba(37,99,235,0.34)] focus:outline-none focus:ring-4 focus:ring-blue-100 sm:p-6"
               >
                 <span aria-hidden="true" className="evn-orbit-ring" />
                 <div
@@ -285,11 +287,11 @@ export function UserHome({
                   )}
                 </div>
 
-                <div className="relative mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-                  <span className="text-xs font-semibold text-slate-500 sm:text-sm">
+                <div className="relative mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-4">
+                  <span className="text-xs font-semibold text-slate-500">
                     {totalQuestions} câu sẵn sàng
                   </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-700 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-blue-600/20 transition-all group-hover:shadow-md group-hover:brightness-105 sm:text-sm">
+                  <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-blue-600 to-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-blue-600/20 transition-all group-hover:shadow-md group-hover:brightness-105">
                     {siteContent.practiceButtonText}
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </span>
@@ -301,6 +303,7 @@ export function UserHome({
                 onClick={onStartExam}
                 role="button"
                 tabIndex={0}
+                aria-label={siteContent.examTitle}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
@@ -308,7 +311,7 @@ export function UserHome({
                   }
                 }}
                 style={frostedStyle}
-                className="evn-orbit-card evn-orbit-orbs evn-orbit-amber group relative flex flex-col justify-between rounded-3xl border p-5 shadow-[0_14px_36px_-14px_rgba(217,119,6,0.24)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_22px_48px_-14px_rgba(249,115,22,0.34)] focus:outline-none focus:ring-4 focus:ring-amber-100 sm:p-6"
+                className="evn-orbit-card evn-orbit-amber group relative flex cursor-pointer flex-col justify-between rounded-3xl border p-5 shadow-[0_14px_36px_-14px_rgba(217,119,6,0.24)] backdrop-blur-md transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_22px_48px_-14px_rgba(249,115,22,0.34)] focus:outline-none focus:ring-4 focus:ring-amber-100 sm:p-6"
               >
                 <span aria-hidden="true" className="evn-orbit-ring" />
                 <div
@@ -361,11 +364,11 @@ export function UserHome({
                   )}
                 </div>
 
-                <div className="relative mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-                  <span className="text-xs font-semibold text-slate-500 sm:text-sm">
+                <div className="relative mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-4">
+                  <span className="text-xs font-semibold text-slate-500">
                     {activeExamCount} hình thức đang mở
                   </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-amber-500/25 transition-all group-hover:shadow-md group-hover:brightness-105 sm:text-sm">
+                  <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-amber-500/25 transition-all group-hover:shadow-md group-hover:brightness-105">
                     {siteContent.examButtonText}
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </span>
@@ -386,7 +389,7 @@ export function UserHome({
           </div>
 
           {/* Right Column kept clean so the bottom-right "HỌC TẬP - ĐÀO TẠO" illustration stands out clearly */}
-          <div className="hidden md:block md:col-span-3 lg:col-span-3 xl:col-span-4" />
+          <div className="hidden lg:block lg:col-span-3 xl:col-span-4" />
         </div>
 
         <CustomBlocksRenderer
