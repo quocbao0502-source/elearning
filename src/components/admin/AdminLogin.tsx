@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowLeft, Info, KeyRound, Lock, ShieldCheck, User } from 'lucide-react';
+import { ArrowLeft, Info, Lock, ShieldCheck, User } from 'lucide-react';
 import type { SiteContentConfig } from '../../types/quiz';
 
 interface AdminLoginProps {
@@ -30,12 +30,6 @@ export function AdminLogin({
     } else {
       setError('Tên đăng nhập hoặc mật khẩu không chính xác.');
     }
-  };
-
-  const handleQuickFill = () => {
-    setUsername(DEMO_USER);
-    setPassword(DEMO_PASS);
-    setError('');
   };
 
   return (
@@ -117,33 +111,6 @@ export function AdminLogin({
           <div className="mt-5 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs leading-relaxed text-slate-700">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
             <div className="whitespace-pre-line">{siteContent.adminLoginNote}</div>
-          </div>
-        )}
-
-        {/* Demo credentials box for MVP evaluation */}
-        {siteContent.showDemoCredentials && (
-          <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50/70 p-3.5 text-xs text-slate-700">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 font-semibold text-blue-900">
-                <KeyRound className="h-3.5 w-3.5" />
-                <span>Tài khoản dùng thử (MVP):</span>
-              </div>
-              <button
-                type="button"
-                onClick={handleQuickFill}
-                className="rounded-md bg-blue-100 px-2 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-200"
-              >
-                Điền nhanh
-              </button>
-            </div>
-            <div className="mt-1.5 flex gap-4 font-mono text-slate-600">
-              <span>
-                User: <strong className="text-slate-900">{DEMO_USER}</strong>
-              </span>
-              <span>
-                Pass: <strong className="text-slate-900">{DEMO_PASS}</strong>
-              </span>
-            </div>
           </div>
         )}
 

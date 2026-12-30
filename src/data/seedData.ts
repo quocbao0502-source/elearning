@@ -123,7 +123,7 @@ export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
   adminLoginTitle: 'Đăng nhập Quản trị viên',
   adminLoginSubtitle: 'Quản lý ngân hàng câu hỏi và cấu hình đề thi thử',
   adminLoginNote: '',
-  showDemoCredentials: true,
+  showDemoCredentials: false,
   adminTitle: 'Trang Quản trị Hệ thống',
   adminTabQuestions: 'Ngân hàng câu hỏi',
   adminTabFiles: 'File đã tải lên',
