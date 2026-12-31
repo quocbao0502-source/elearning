@@ -838,16 +838,9 @@ export function PracticeView({
         </div>
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-12">
-          {/* Question Area */}
-          <div
-            className={
-              hasSearchQuery
-                ? 'lg:col-span-6'
-                : isStudyMode
-                  ? 'lg:col-span-12'
-                  : 'lg:col-span-8'
-            }
-          >
+          {/* Question Area (hidden while actively searching so only Search Results appear cleanly) */}
+          {!hasSearchQuery && (
+          <div className={isStudyMode ? 'lg:col-span-12' : 'lg:col-span-8'}>
             {currentQuestion && (
               <div
                 style={frostedStyle}
@@ -1061,11 +1054,16 @@ export function PracticeView({
               </div>
             )}
           </div>
+          )}
 
           {/* Question Navigator Grid / Expanded Search Results */}
           {(hasSearchQuery || !isStudyMode) && (
-            <div className={hasSearchQuery ? 'lg:col-span-6' : 'lg:col-span-4'}>
-            <div className="evn-orbit-card evn-orbit-spectrum rounded-3xl border bg-white/94 p-5 shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md lg:sticky lg:top-20">
+            <div className={hasSearchQuery ? 'lg:col-span-12' : 'lg:col-span-4'}>
+            <div
+              className={`evn-orbit-card evn-orbit-spectrum rounded-3xl border bg-white/94 p-4 shadow-[0_16px_42px_-16px_rgba(15,23,42,0.14)] backdrop-blur-md sm:p-5 ${
+                hasSearchQuery ? '' : 'lg:sticky lg:top-20'
+              }`}
+            >
               <span aria-hidden="true" className="evn-orbit-ring" />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold uppercase tracking-wide text-slate-800">
@@ -1093,7 +1091,24 @@ export function PracticeView({
               </div>
 
               {/* Study Position / Practice Progress Box */}
-              {isStudyMode ? (
+              {hasSearchQuery ? (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C8A889]/80 bg-[#F7EFE6]/85 px-3 py-2 text-xs font-semibold text-[#5C3616]">
+                  <span>
+                    Hiển thị{' '}
+                    <strong className="text-[#7A4B22]">
+                      {filteredQuestions.length}
+                    </strong>{' '}
+                    kết quả khớp từ khóa "{searchQuery.trim()}"
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleSearchChange('')}
+                    className="rounded-lg border border-[#C8A889] bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#5C3616] hover:bg-[#F7EFE6]"
+                  >
+                    Đóng tìm kiếm
+                  </button>
+                </div>
+              ) : isStudyMode ? (
                 <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#C8A889]/80 bg-[#F7EFE6]/85 px-3 py-2 text-xs font-semibold text-[#5C3616]">
                   <span>
                     Đang xem:{' '}
@@ -1185,7 +1200,13 @@ export function PracticeView({
 
                   return (
                     <>
-                      <div className="mt-4 max-h-[600px] space-y-2.5 overflow-y-auto pr-1">
+                      <div
+                        className={
+                          hasSearchQuery
+                            ? 'mt-4 space-y-2.5'
+                            : 'mt-4 max-h-[600px] space-y-2.5 overflow-y-auto pr-1'
+                        }
+                      >
                         {visibleResults.map((q, localIdx) => {
                           const idx = navStart + localIdx;
                           const ans = selectedAnswers[q.id];
